@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import AuthGate from './components/AuthGate';
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
@@ -28,6 +29,7 @@ import {
   isItemResponseUnfavorable,
   evaluateChecklistRun,
 } from './lib/storeOpsLogic';
+import { signOutUser } from './lib/auth';
 import {
   Sun,
   Layers,
@@ -1008,6 +1010,7 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(false);
   const [isLocalMode, setIsLocalMode] = useState(!isFirebaseConfigured);
+  const [authFatal, setAuthFatal] = useState(null);
 
   // Core Data State
   const [lists, setLists] = useState([]);
@@ -1067,31 +1070,25 @@ export default function App() {
     }
 
     let isMounted = true;
-    const initAuth = async () => {
-      try {
-        if (initialAuthToken) {
-          await signInWithCustomToken(auth, initialAuthToken);
-        } else {
-          await signInAnonymously(auth);
-        }
-      } catch (err) {
-        console.error('Authentication failed, falling back to local mode:', err);
+    if (initialAuthToken) {
+      signInWithCustomToken(auth, initialAuthToken).catch((err) => {
+        console.error('Token sign-in failed:', err);
         if (isMounted) {
-          setIsLocalMode(true);
-          setUser({ uid: 'local-fallback-user', displayName: 'You (Offline)' });
+          setAuthFatal('Your session could not be authenticated. Sign in to continue.');
           setAuthReady(true);
           setLoadingData(false);
         }
-      }
-    };
-
-    initAuth();
+      });
+    }
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (!isMounted) return;
       if (firebaseUser) {
         setUser(firebaseUser);
         setIsLocalMode(false);
+        setAuthFatal(null);
+      } else {
+        setUser(null);
       }
       setAuthReady(true);
     });
@@ -2536,11 +2533,21 @@ export default function App() {
   // ==========================================================================
   // 5. RENDER
   // ==========================================================================
+  // Auth gate: a configured backend with no signed-in session blocks the app.
+  if (isFirebaseConfigured && authReady && !user) {
+    return (
+      <AuthGate
+        auth={auth}
+        authFatal={authFatal}
+      />
+    );
+  }
+
+
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex flex-col md:flex-row font-sans antialiased selection:bg-[#E05A47]/20">
       {/* ==================================================================== */}
       {/* DESKTOP SIDEBAR NAVIGATION                                           */}
-      {/* ==================================================================== */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#F3F1EC] border-r border-[#E6E2D8] px-4 py-6 z-20">
         {/* Brand Header */}
         <div className="flex items-center justify-between px-2 mb-7">
@@ -2549,6 +2556,26 @@ export default function App() {
               <RefreshCw className="w-4 h-4 stroke-[2.5]" />
             </div>
             <span className="text-lg font-bold tracking-tight text-[#1C1B1A]">Loop</span>
+          </div>
+          <div className="flex flex-col items-end gap-1">
+            {user && !user.isAnonymous && (
+              <span
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[110px] truncate"
+                title={user.email || user.uid}
+              >
+                {user.email || user.uid}
+              </span>
+            )}
+            {user && (
+              <button
+                type="button"
+                onClick={() => signOutUser(auth)}
+                className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-[#5C5954] hover:text-[#1C1B1A] transition-colors"
+                title="Sign out"
+              >
+                Sign out
+              </button>
+            )}
           </div>
           <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E6E2D8]/80 text-[#5C5954]">
             Phase 1
