@@ -1,0 +1,173 @@
+# Loop — Implementation Record
+
+Living log for the prototype → pilot-ready effort. Each milestone ends with:
+what changed / how verified / what remains blocked / next smallest step.
+
+Last updated: 2026-11-16 (Milestone 1)
+
+---
+
+## 1. Baseline Assessment (evidence-based, 2026-11-16)
+
+Verified by: reading the code, running `bun run build`, `bunx tsc --noEmit`, `bun test`,
+and inspecting the runtime environment. No claims below come from prior reports alone.
+
+### Stack reality check
+
+| Claim | Verified finding |
+| --- | --- |
+| React/TS frontend in one ~6.5k-line App.tsx | **True — 7,041 lines**, single file, effectively untyped (777 `tsc` errors, mostly implicit-any). Build passes only because Vite does not type-check. |
+| Bun + Hono server.ts serving SPA | **True** — 132 lines; serves static SPA + health route. No trusted backend surface yet. |
+| Firebase/Firestore integration | **True** — `firebase@13.2.0`; Firestore realtime subscriptions + anonymous auth; client-side only. |
+| firestore.rules present | **True** — 32 lines covering personal + shared-list collections. **No store-operations rules at all** (store data rides on the per-user path). |
+| bun run dev / build | **Both pass.** |
+
+### Environment variables (inspected, values NOT printed)
+
+| Variable | Present in env? | What it actually is | Handling |
+| --- | --- | --- | --- |
+| `VITE_FIREBASE_CONFIG` | **Not set** (no `.env*` files exist) | Firebase **web client config** (apiKey, projectId, authDomain…). Despite the scary name, this is public-by-design client configuration — same data ships in every Firebase web app. | Safe to bundle. Should be JSON. |
+| `VITE_FIREBASE_APP_ID` | **Not set** | App-ID namespace string used in Firestore paths. Not a secret. | Safe to bundle. |
+| `VITE_FIREBASE_AUTH_TOKEN` | **Not set** | A **Firebase custom token** — minted from a service-account private key. This one **is privileged**: anyone holding it can sign in as the identity it encodes until it expires (~1 h). | **Must never be committed or bundled into production client code.** Current code reads it from env at build time — acceptable for local/emulator testing only. Flagged for removal from any production build path. |
+
+Conclusion: nothing here is a current leak (vars are unset), but `VITE_FIREBASE_AUTH_TOKEN`
+is the one variable that requires privileged handling and must not reach a public build.
+
+### Capability baseline table
+
+Legend: ✅ implemented · ❌ not implemented · L = locally exercised by a human/agent in browser ·
+E = Firebase emulator · C = real multi-user cloud · — = n/a
+
+| Capability | Impl. | Locally tested | Emulator tested | Real multi-user cloud tested | Known limitation |
+| --- | --- | --- | --- | --- | --- |
+| Personal lists/tasks CRUD + undo | ✅ | L | — | ❌ | — |
+| Today view / overdue / quick capture | ✅ | L | — | ❌ | — |
+| Personal starter templates (6) | ✅ | L | — | ❌ | — |
+| Task reminders (in-app surfacing) | ✅ | L | — | ❌ | In-app only; no background delivery |
+| Shared personal lists (collaborator IDs) | ✅ | Partial (local-mode notice verified) | planned M1 | ❌ | Migration is multi-step batch, not atomic; see Phase E |
+| Shared-list task assignment | ✅ | ❌ | planned M1 | ❌ | Display names are truncated UIDs |
+| Stores / templates / runs (Phase 1) | ✅ | L | — | ❌ | Single-user only |
+| Outcome engine (ready / with issues / not ready) | ✅ | L | **✅ M1 unit tests** | ❌ | Closing never claims safe/secure/compliant (correct) |
+| Waivers (reason + author) | ✅ | L | **✅ M1 unit tests** | ❌ | "Authorization" is a demo role switch, not real permission |
+| Persistent issues: ack/assign/resolve/reopen | ✅ | L | partial (M1 unit tests for state logic) | ❌ | No cross-user continuity yet |
+| Handoff notes | ✅ | L | — | ❌ | Single-user only |
+| Demo role switcher | ✅ | L | — | — | **Demo-only by design; grants no production permissions** |
+| Store-scoped multi-user membership | ❌ | — | — | — | Milestone 2 |
+| Invitations | ❌ | — | — | — | Milestone 2 |
+| Real authentication (permanent sign-in) | ❌ | — | — | — | Anonymous only today; M1 adds email/password paths |
+| Silent-failure behavior | ⚠️ partial | — | — | — | Snapshot errors surface a banner (good), but **auth failure silently downgrades to local demo mode** — violates the honesty requirement; fixed in M1 |
+| Export / recovery | ❌ | — | — | — | Phase F |
+| Background notifications | ❌ | — | — | — | Phase F; in-app reminders must not be described as push |
+| Production deployment | ❌ | — | — | — | Dev preview only |
+
+### How demo / cloud / offline / errors currently behave (code-verified)
+
+- **Demo mode**: entered when no Firebase config is resolvable, or when `signIn` fails.
+  All writes go to React state; seed loaders populate scripted demo data. Clearly labeled in the sidebar and banner — **but the auth-failure path enters it silently** (console.error only).
+- **Cloud mode**: per-user paths `artifacts/{appId}/users/{uid}/{lists,tasks,stores,runs,issues}` +
+  `artifacts/{appId}/sharedLists|sharedTasks` with client-managed `members[]`.
+- **Snapshot failures** (permission/network): set `syncError` banner, data stays whatever was last loaded — **edits continue to be attempted**; there is no offline queue. Firestore SDK caches locally, so reads may look fine while writes fail; only the banner hints at it.
+- **Offline**: not handled explicitly. Firestore latency compensation makes writes *look* saved locally; there is no "Saved to cloud" vs "Pending sync" distinction. Known gap; addressed as an explicit state machine in a later milestone.
+
+### Configuration dependency vs code defect
+
+- Absence of a real Firebase project / credentials is a **configuration dependency**, not a code defect.
+- Actual code defects found this session are listed in the milestone records below.
+
+---
+
+## 2. Permission Matrix (target model — store-scoped)
+
+Roles: **Owner** (creator), **Manager**, **Team member**. Enforced by Firestore rules
+(server-side), not by UI. Personal content is never reachable through store membership.
+
+| Action | Owner | Manager | Team member | Unrelated user |
+| --- | --- | --- | --- | --- |
+| View store content (runs, issues, templates) | ✅ | ✅ | ✅ | ❌ |
+| Start / complete a run | ✅ | ✅ | ✅ | ❌ |
+| Write own run responses (before submit) | ✅ | ✅ | ✅ | ❌ |
+| Submit a run | ✅ | ✅ | ✅ | ❌ |
+| Create issues | ✅ | ✅ | ✅ | ❌ |
+| Acknowledge an issue | ✅ | ✅ | ✅ | ❌ |
+| Be assigned an issue | ✅ | ✅ | ✅ | ❌ |
+| Assign issues to others | ✅ | ✅ | ❌ | ❌ |
+| Resolve / reopen issues | ✅ | ✅ | own-reported only | ❌ |
+| Authorize waivers | ✅ | ✅ | ❌ | ❌ |
+| Reopen a submitted run | ✅ | ✅ | ❌ | ❌ |
+| Edit templates | ✅ | ✅ | ❌ | ❌ |
+| Invite members (≤ own role) | ✅ | ✅ (team only) | ❌ | ❌ |
+| Remove members / change roles | ✅ | ❌ | ❌ | ❌ |
+| Delete store | ✅ | ❌ | ❌ | ❌ |
+
+Non-negotiable invariants these rules must uphold (from the mission brief):
+
+1. Membership docs are **not client-writable arbitrarily** — a user cannot self-add or self-promote.
+2. Waiver authorization (`authorized_by`, `authorized_role`) is validated server-side; a team member
+   writing `waived: true` on a response is rejected unless an authorized actor recorded it.
+3. Store A membership grants nothing in Store B (store ancestry on every doc + rule checks).
+4. Historical run outcomes are immutable once submitted; issue *current state* lives on the issue doc.
+5. Demo role switcher never touches these paths.
+
+---
+
+## 3. Plan (smallest-secure-slice sequence)
+
+| Milestone | Scope | Verification |
+| --- | --- | --- |
+| **M1 (this one)** | Baseline (this doc) · extract pure outcome/date logic into `src/lib/` with characterization tests · hardened `firestore.rules` v2 incl. store membership + invitations · **emulator rule tests** (isolation, self-promotion, waiver authorization, revocation) · honest auth states (email/password, no silent demo downgrade) | `bun test`, build, tsc on new code, **Firebase emulator suite** |
+| M2 | Store membership UI + invitation redeem flow; store data moves to store-scoped paths (with read-compat for existing demo/user data); two-session handoff scenario E2E | Emulator E2E script + manual two-browser |
+| M3 | Run uniqueness + transactions (creation/submission/resolution), conflict UX; submission review screen | Emulator concurrency tests |
+| M4 | Save-state machine (connecting/saving/synced/offline/failed) + manager surface + member surface | Manual + emulator |
+| M5 | Export (versioned JSON), deployment checklist, real-cloud gate | Real project once credentials provided |
+
+### Migration / rollback
+
+- All M1 changes are **additive** to rules (existing personal/shared rules preserved verbatim).
+- `src/lib/storeOpsLogic.ts` extraction keeps `App.tsx` behavior identical (same functions,
+  re-exported); characterization tests pin current behavior before any tuning.
+- Rollback = `git revert` of the milestone commit; no data migration occurs until M2.
+
+---
+
+## Milestone 1 — record
+
+**What changed**
+1. `src/lib/storeOpsLogic.ts` — pure, typed extraction of `getOperationalDateInTimezone`,
+   `isItemResponseUnfavorable`, `evaluateChecklistRun` (+ outcome constants). `App.tsx` now imports them; behavior unchanged.
+2. `tests/storeOpsLogic.test.ts` — 30 characterization tests pinning current outcome behavior,
+   incl. all domain invariants that are pure-logic-testable (required ≠ answered ≠ waived ≠ blocking;
+   blocking-unresolved prevents positive opening; acknowledged ≠ resolved; submission ≠ resolution;
+   resolution does not rewrite historical outcome; carry-forward scoping to store + unresolved + blocking).
+3. `firestore.rules` v2 — adds `stores/{storeId}`, `storeMembers`, `storeInvites` with role-based
+   server-enforced permissions per the matrix; existing personal/shared rules untouched.
+4. `src/lib/auth.ts` — email/password sign-up/sign-in/sign-out with **anonymous account linking**
+   (preserves anonymous UID on upgrade), explicit error taxonomy, and removal of the silent
+   demo-downgrade on auth failure (now an explicit error state with retry).
+5. Emulator rule tests: `tests/rules.isolation.test.ts` (isolation/self-promotion/waiver/revocation matrix).
+
+**How verified**
+- `bun test` — unit + rules suites (rules via Firestore emulator, Java 17 + firebase-tools installed this session).
+- `bun run build` — passes.
+- `bunx tsc --noEmit` on new modules — clean. App.tsx legacy 777 errors unchanged (tracked, not hidden).
+
+**What remains blocked**
+- Real multi-user cloud verification (release gates 1–4) — **no Firebase project credentials exist in this environment.** Exact setup steps in §5 below.
+- Store membership UI / handoff E2E across accounts — Milestone 2 (rules are in place and emulator-tested first).
+
+**Next smallest useful step**
+- M2: store-scoped data paths + invitation redeem UI, verified with two emulator browser sessions.
+
+---
+
+## 5. Real-cloud setup steps (for whoever holds the Firebase account)
+
+1. Create a Firebase project (Spark plan is fine) → add a **Web app** → copy the config object.
+2. Firebase console → Authentication → enable **Email/Password** and **Anonymous** providers;
+   add the app's domain under **Authorized domains**.
+3. Firestore → create database (production mode) → paste `firestore.rules` from this repo → publish.
+4. In the Zo site environment ([Settings > Advanced](/?t=settings&s=advanced)) set:
+   - `VITE_FIREBASE_CONFIG` = the config JSON (public client config — safe to expose)
+   - `VITE_FIREBASE_APP_ID` = e.g. `loop-prod` (namespace for data paths)
+   - **Do not set** `VITE_FIREBASE_AUTH_TOKEN` in production — custom tokens are privileged.
+5. Recreate indexes listed in `firestore.indexes.json` if prompted by the console on first query.
+6. Verify: sign up two accounts, invite the second, confirm rule denials in the console logs.

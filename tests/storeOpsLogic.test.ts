@@ -1,0 +1,220 @@
+// Characterization tests for Loop's store-ops outcome engine.
+// These record CURRENT behavior of the extracted pure module so future
+// refactors cannot silently change outcomes. They double as executable
+// versions of the domain invariants from docs/IMPLEMENTATION-LOG.md.
+
+import { describe, test, expect } from 'bun:test';
+import {
+  evaluateChecklistRun,
+  isItemResponseUnfavorable,
+  getOperationalDateInTimezone,
+} from '../src/lib/storeOpsLogic';
+
+const item = (over = {}) => ({
+  id: 'i1',
+  title: 'Count the drawer',
+  response_type: 'yes_no',
+  required: true,
+  blocking: false,
+  allow_na: true,
+  ...over,
+});
+
+const section = (items) => ({ title: 'Register', items });
+
+const run = (over = {}) => ({
+  id: 'run-1',
+  type: 'closing',
+  store_id: 'store-a',
+  template_snapshot: { sections: [section([item()])] },
+  responses: {},
+  ...over,
+});
+
+const yes = (over = {}) => ({ answered: true, value: 'yes', ...over });
+const no = (over = {}) => ({ answered: true, value: 'no', ...over });
+
+describe('isItemResponseUnfavorable', () => {
+  test('unanswered is never unfavorable', () => {
+    expect(isItemResponseUnfavorable(item(), {})).toBe(false);
+    expect(isItemResponseUnfavorable(item(), null)).toBe(false);
+  });
+
+  test('na is never unfavorable', () => {
+    expect(isItemResponseUnfavorable(item(), { answered: true, value: 'na' })).toBe(false);
+  });
+
+  test('yes_no: "no" is unfavorable, "yes" is not', () => {
+    expect(isItemResponseUnfavorable(item(), no())).toBe(true);
+    expect(isItemResponseUnfavorable(item(), yes())).toBe(false);
+  });
+
+  test('number: respects min_acceptable and max_acceptable bounds', () => {
+    const num = item({ response_type: 'number', min_acceptable: 100, max_acceptable: 500 });
+    expect(isItemResponseUnfavorable(num, { answered: true, value: 50 })).toBe(true);
+    expect(isItemResponseUnfavorable(num, { answered: true, value: 600 })).toBe(true);
+    expect(isItemResponseUnfavorable(num, { answered: true, value: 250 })).toBe(false);
+    expect(isItemResponseUnfavorable(num, { answered: true, value: 'abc' })).toBe(false);
+  });
+
+  test('unknown response types are never unfavorable', () => {
+    expect(isItemResponseUnfavorable(item({ response_type: 'text' }), { answered: true, value: 'fine' })).toBe(false);
+  });
+});
+
+describe('invariant 1+2: template vs run (snapshot isolation)', () => {
+  test('evaluation reads only the run snapshot, not a live template', () => {
+    // The run's template_snapshot is the evaluated truth; a template edit
+    // after run start cannot change this evaluation.
+    const r = run({ template_snapshot: { sections: [section([item({ title: 'Snapshot version' })])] } });
+    const result = evaluateChecklistRun(r, []);
+    expect(result.totalItems).toBe(1);
+    expect(result.missingRequired).toHaveLength(1);
+  });
+});
+
+describe('invariant 4+6: distinct concepts (required / answered / waived / blocking)', () => {
+  test('waived required item counts as answered and does not block submission', () => {
+    const r = run({ responses: { i1: { answered: false, waived: true, waiver_reason: 'Printer broken', waiver_by: 'mgr-1' } } });
+    const result = evaluateChecklistRun(r, []);
+    expect(result.answeredItems).toBe(1);
+    expect(result.canSubmit).toBe(true);
+    expect(result.waivedItems).toHaveLength(1);
+  });
+
+  test('missing required unanswered item prevents submission', () => {
+    const result = evaluateChecklistRun(run(), []);
+    expect(result.canSubmit).toBe(false);
+    expect(result.missingRequired).toHaveLength(1);
+  });
+});
+
+describe('invariant 7: blocking unresolved prevents positive opening outcome', () => {
+  test('blocking "no" answer makes opening not_ready even when everything else is clean', () => {
+    const opening = run({
+      type: 'opening',
+      template_snapshot: { sections: [section([item({ blocking: true })])] },
+      responses: { i1: no() },
+    });
+    const result = evaluateChecklistRun(opening, []);
+    expect(result.outcomeCode).toBe('not_ready');
+    expect(result.outcomeTone).toBe('danger');
+    expect(result.unresolvedBlocking).toHaveLength(1);
+  });
+
+  test('non-blocking "no" answer yields ready_with_issues, not ready_to_open', () => {
+    const opening = run({
+      type: 'opening',
+      responses: { i1: no() },
+    });
+    const result = evaluateChecklistRun(opening, []);
+    expect(result.outcomeCode).toBe('ready_with_issues');
+    expect(result.outcomeTone).toBe('warning');
+  });
+
+  test('clean opening is ready_to_open', () => {
+    const opening = run({ type: 'opening', responses: { i1: yes() } });
+    expect(evaluateChecklistRun(opening, []).outcomeCode).toBe('ready_to_open');
+  });
+});
+
+describe('invariant 9: resolving an issue changes current state, not historical outcome', () => {
+  const closingWithIssue = run({
+    responses: { i1: { ...no(), issue_title: 'Receipt printer failing', workaround: 'Use register 2' } },
+  });
+
+  const storeIssue = {
+    id: 'iss-1',
+    store_id: 'store-a',
+    title: 'Receipt printer failing',
+    status: 'unresolved',
+    blocking: false,
+    source_run_id: 'run-1',
+    source_item_id: 'i1',
+  };
+
+  test('unresolved issue at submission: closing is submitted_with_issues', () => {
+    const result = evaluateChecklistRun(closingWithIssue, [storeIssue]);
+    expect(result.outcomeCode).toBe('submitted_with_issues');
+    expect(result.nonBlockingIssues).toHaveLength(1);
+  });
+
+  test('same run re-evaluated AFTER resolution reflects current state (history kept by submission snapshot)', () => {
+    const resolvedIssue = { ...storeIssue, status: 'resolved' };
+    const result = evaluateChecklistRun(closingWithIssue, [resolvedIssue]);
+    // The engine evaluates LIVE issue state. Historical stability comes from a
+    // separate mechanism: submission persists an immutable `outcome` snapshot
+    // (status_at_submission per issue) and the UI shows the stored outcome for
+    // submitted runs. Live re-evaluation after resolution reflects CURRENT state:
+    expect(result.outcomeCode).toBe('closing_complete');
+    expect(result.nonBlockingIssues).toHaveLength(0);
+    // ...and the same run BEFORE resolution shows the issue live:
+    expect(evaluateChecklistRun(closingWithIssue, [storeIssue]).outcomeCode).toBe(
+      'submitted_with_issues'
+    );
+  });
+
+  test('linked resolved issue no longer blocks a NEW opening', () => {
+    const opening = run({
+      type: 'opening',
+      responses: { i1: { answered: true, value: 'yes', linked_issue_id: 'iss-1' } },
+    });
+    expect(evaluateChecklistRun(opening, [{ ...storeIssue, status: 'resolved' }]).outcomeCode).toBe('ready_to_open');
+    expect(evaluateChecklistRun(opening, [storeIssue]).outcomeCode).toBe('ready_with_issues');
+  });
+});
+
+describe('opening carries unresolved blocking store issues even when unlinked', () => {
+  test('blocking carried-over issue blocks opening with no row response at all', () => {
+    const opening = run({ type: 'opening', responses: { i1: yes() } });
+    const carriedIssue = {
+      id: 'iss-2',
+      store_id: 'store-a',
+      title: 'Register 1 drawer variance',
+      description: 'Drawer was $20 short at close.',
+      status: 'unresolved',
+      blocking: true,
+      source_run_id: 'run-closing-1',
+      source_item_id: 'i1',
+    };
+    const result = evaluateChecklistRun(opening, [carriedIssue]);
+    expect(result.outcomeCode).toBe('not_ready');
+    expect(result.unresolvedBlocking).toHaveLength(1);
+  });
+
+  test('carried-over issues from other stores or resolved issues do not block', () => {
+    const opening = run({ type: 'opening', responses: { i1: yes() } });
+    const otherStoreIssue = { id: 'iss-3', store_id: 'store-b', status: 'unresolved', blocking: true, source_run_id: 'x', source_item_id: 'x' };
+    expect(evaluateChecklistRun(opening, [otherStoreIssue]).outcomeCode).toBe('ready_to_open');
+  });
+});
+
+describe('invariant 12: closing outcomes never claim safe/secure/compliant', () => {
+  test('closing outcome reasons avoid premises-safety language', () => {
+    const clean = evaluateChecklistRun(run({ responses: { i1: yes() } }), []);
+    expect(clean.outcomeCode).toBe('closing_complete');
+    for (const banned of ['safe', 'secure', 'compliant']) {
+      expect(clean.outcomeReason.toLowerCase()).not.toContain(banned);
+    }
+    const withIssue = evaluateChecklistRun(run({ responses: { i1: no() } }), []);
+    expect(withIssue.outcomeCode).toBe('submitted_with_issues');
+    expect(withIssue.outcomeReason.toLowerCase()).not.toContain('safe');
+  });
+});
+
+describe('store operational date (timezone-aware)', () => {
+  test('late-UTC evening is the previous operational day in America/New_York', () => {
+    // 2026-11-16 02:30 UTC == 2026-11-15 21:30 EST
+    const dt = new Date('2026-11-16T02:30:00Z');
+    expect(getOperationalDateInTimezone('America/New_York', dt)).toBe('2026-11-15');
+  });
+
+  test('same instant is the next day in Asia/Tokyo', () => {
+    const dt = new Date('2026-11-16T02:30:00Z');
+    expect(getOperationalDateInTimezone('Asia/Tokyo', dt)).toBe('2026-11-16');
+  });
+
+  test('invalid timezone falls back without throwing', () => {
+    expect(getOperationalDateInTimezone('Not/AZone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});

@@ -6,7 +6,9 @@
     "dev": "bun run clear-cache && NODE_ENV=development bun run --hot server.ts",
     "build": "bun run clear-cache && vite build",
     "prod": "bun run build && NODE_ENV=production bun run server.ts",
-    "preview": "bun run vite preview"
+    "preview": "bun run vite preview",
+    "test": "bun test",
+    "type-check": "tsc --noEmit"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
@@ -45,6 +47,7 @@
     "@types/bun": "1.2.21",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
+    "firebase-tools": "^15.35.0",
     "typescript": "^5.9.3"
   }
 }
