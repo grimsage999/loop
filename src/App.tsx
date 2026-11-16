@@ -1,17 +1,6319 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import BlankDemo from "./pages/blank-demo";
-import DesignKitDemo from "./pages/_design";
-import { ThemeProvider } from "@/components/theme-provider";
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { initializeApp, getApps } from 'firebase/app';
+import {
+  getAuth,
+  signInAnonymously,
+  signInWithCustomToken,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import {
+  getFirestore,
+  collection,
+  doc,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  onSnapshot,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  Sun,
+  Layers,
+  Sparkles,
+  Plus,
+  Check,
+  Trash2,
+  Calendar,
+  Clock,
+  MoreHorizontal,
+  ChevronRight,
+  ChevronDown,
+  X,
+  Undo2,
+  AlertCircle,
+  RefreshCw,
+  Home,
+  ShoppingBag,
+  Compass,
+  Rocket,
+  Heart,
+  BookOpen,
+  Briefcase,
+  CheckCircle2,
+  Database,
+  FileText,
+  ArrowLeft,
+  Store,
+  ShieldAlert,
+  ClipboardCheck,
+  AlertTriangle,
+  Lock,
+  Unlock,
+  UserCheck,
+  Building2,
+  SlidersHorizontal,
+  Info,
+  ArrowRightLeft,
+  MessageSquarePlus,
+  CheckCheck,
+  UserPlus,
+  Flag,
+} from 'lucide-react';
 
+// ============================================================================
+// FIREBASE INITIALIZATION & ENVIRONMENT CONFIG
+// ============================================================================
+declare const __app_id: string | undefined;
+declare const __firebase_config: string | undefined;
+declare const __initial_auth_token: string | undefined;
+
+let db = null;
+let auth = null;
+let isFirebaseConfigured = false;
+
+// Resolve config: Vite env vars first (standalone hosting), then Canvas-injected globals.
+const env = (import.meta as any).env || {};
+const canvasConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : undefined;
+const firebaseConfigRaw = env.VITE_FIREBASE_CONFIG || canvasConfig;
+const appId =
+  (typeof __app_id !== 'undefined' && __app_id) || env.VITE_FIREBASE_APP_ID || 'loop-mvp-default';
+const initialAuthToken =
+  (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) ||
+  env.VITE_FIREBASE_AUTH_TOKEN ||
+  null;
+
+try {
+  if (firebaseConfigRaw) {
+    const firebaseConfig = JSON.parse(firebaseConfigRaw);
+    if (firebaseConfig && firebaseConfig.apiKey) {
+      const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApps()[0];
+      auth = getAuth(app);
+      db = getFirestore(app);
+      isFirebaseConfigured = true;
+    }
+  }
+} catch (err) {
+  console.warn('Firebase config unavailable, falling back to local memory mode.', err);
+}
+
+// ============================================================================
+// DESIGN TOKENS & CONSTANTS
+// ============================================================================
+const LIST_COLORS = [
+  { id: 'terracotta', name: 'Terracotta', hex: '#E05A47', bg: 'bg-[#E05A47]/10', text: 'text-[#E05A47]', ring: 'ring-[#E05A47]' },
+  { id: 'sage', name: 'Sage', hex: '#4D7C6F', bg: 'bg-[#4D7C6F]/10', text: 'text-[#4D7C6F]', ring: 'ring-[#4D7C6F]' },
+  { id: 'ochre', name: 'Ochre', hex: '#D98A2B', bg: 'bg-[#D98A2B]/10', text: 'text-[#D98A2B]', ring: 'ring-[#D98A2B]' },
+  { id: 'cobalt', name: 'Cobalt', hex: '#3B6E9C', bg: 'bg-[#3B6E9C]/10', text: 'text-[#3B6E9C]', ring: 'ring-[#3B6E9C]' },
+  { id: 'plum', name: 'Plum', hex: '#7D5683', bg: 'bg-[#7D5683]/10', text: 'text-[#7D5683]', ring: 'ring-[#7D5683]' },
+  { id: 'slate', name: 'Slate', hex: '#525866', bg: 'bg-[#525866]/10', text: 'text-[#525866]', ring: 'ring-[#525866]' },
+];
+
+const LIST_ICONS = {
+  layers: Layers,
+  home: Home,
+  shopping: ShoppingBag,
+  compass: Compass,
+  rocket: Rocket,
+  heart: Heart,
+  book: BookOpen,
+  briefcase: Briefcase,
+};
+
+// ============================================================================
+// STORE OPERATIONS: STARTER TEMPLATES & OUTCOME ENGINE
+// ============================================================================
+const STARTER_OPERATIONAL_TEMPLATES = [
+  {
+    id: 'tpl-store-opening-v1',
+    type: 'opening',
+    version: 1,
+    title: 'Store Opening',
+    description: 'Arrival walkthrough, team readiness, equipment check, and floor prep before doors open.',
+    sections: [
+      {
+        id: 'sec-open-1',
+        title: '1. Arrival & initial walkthrough',
+        items: [
+          {
+            id: 'open-access',
+            title: 'Confirm access to the store and disarm entry systems per store SOP',
+            instructions: 'Do not record alarm or entry codes in checklist notes.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: true,
+            allow_na: false,
+          },
+          {
+            id: 'open-damage',
+            title: 'Are entryways, exterior glass, and walkways clear and undamaged?',
+            instructions: 'If answered No, note the location and notify the on-duty manager immediately.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: true,
+            allow_na: false,
+          },
+          {
+            id: 'open-prev-notes',
+            title: 'Review shift notes left by the previous closing team',
+            instructions: 'Check the handoff summary before opening registers.',
+            response_type: 'checkbox',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+        ],
+      },
+      {
+        id: 'sec-open-2',
+        title: '2. Team readiness',
+        items: [
+          {
+            id: 'open-team-present',
+            title: 'Is the scheduled opening team present and briefed on zone assignments?',
+            instructions: 'Note any late arrivals or staffing gaps below.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'open-announcements',
+            title: 'Review daily store announcements and promotions with the team',
+            instructions: '',
+            response_type: 'checkbox',
+            required: false,
+            blocking: false,
+            allow_na: true,
+          },
+        ],
+      },
+      {
+        id: 'sec-open-3',
+        title: '3. Equipment & systems',
+        items: [
+          {
+            id: 'open-pos',
+            title: 'Is the primary POS terminal online and able to process test lookup?',
+            instructions: 'An offline primary POS blocks opening until resolved or waived by a manager.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: true,
+            allow_na: false,
+          },
+          {
+            id: 'open-printer',
+            title: 'Check receipt printer — print a test receipt before customers arrive',
+            instructions: 'Verify paper feed and connection at Register 1 and Register 2.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'open-receipt-rolls',
+            title: 'How many spare receipt-paper rolls are stocked at the registers?',
+            instructions: 'Minimum 4 spare rolls recommended before opening.',
+            response_type: 'number',
+            min_acceptable: 4,
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'open-handhelds',
+            title: 'Are mobile inventory handhelds charged and signed in?',
+            instructions: '',
+            response_type: 'yes_no',
+            required: false,
+            blocking: false,
+            allow_na: true,
+          },
+        ],
+      },
+      {
+        id: 'sec-open-4',
+        title: '4. Sales-floor readiness',
+        items: [
+          {
+            id: 'open-floor-clean',
+            title: 'Check lighting, music, fitting rooms, and general floor cleanliness',
+            instructions: '',
+            response_type: 'checkbox',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'open-displays',
+            title: 'Are front feature displays and customer-facing areas ready?',
+            instructions: '',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'tpl-store-closing-v1',
+    type: 'closing',
+    version: 1,
+    title: 'Store Closing',
+    description: 'Sales-floor reset, workstation wrap-up, end-of-day POS close, and next-shift handoff.',
+    sections: [
+      {
+        id: 'sec-close-1',
+        title: '1. Customer-area reset',
+        items: [
+          {
+            id: 'close-tidy',
+            title: 'Tidy sales floor, return misplaced merchandise, and clear fitting rooms',
+            instructions: '',
+            response_type: 'checkbox',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'close-displays',
+            title: 'Are feature displays reset and restocked for tomorrow?',
+            instructions: 'If No, note which display needs attention in the morning.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+        ],
+      },
+      {
+        id: 'sec-close-2',
+        title: '2. Equipment & workstation wrap-up',
+        items: [
+          {
+            id: 'close-printer',
+            title: 'Check receipt printer and clear paper jams',
+            instructions: 'Verify thermal head and cable connection before workstation shutdown.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'close-devices',
+            title: 'Are all shared handheld devices docked and charging properly?',
+            instructions: '',
+            response_type: 'yes_no',
+            required: true,
+            blocking: false,
+            allow_na: true,
+          },
+          {
+            id: 'close-shutdown',
+            title: 'Complete approved workstation shutdown steps',
+            instructions: 'Do not write credentials or safe details in notes.',
+            response_type: 'checkbox',
+            required: true,
+            blocking: true,
+            allow_na: false,
+          },
+        ],
+      },
+      {
+        id: 'sec-close-3',
+        title: '3. End-of-day process',
+        items: [
+          {
+            id: 'close-pos-batch',
+            title: 'Is the store’s approved POS end-of-day batch settlement complete?',
+            instructions: 'Flag discrepancies in notes without including sensitive card or safe data.',
+            response_type: 'yes_no',
+            required: true,
+            blocking: true,
+            allow_na: false,
+          },
+          {
+            id: 'close-bags-count',
+            title: 'How many bundles of shopping bags remain in front stock?',
+            instructions: 'Flag if fewer than 3 bundles remain.',
+            response_type: 'number',
+            min_acceptable: 3,
+            required: false,
+            blocking: false,
+            allow_na: false,
+          },
+        ],
+      },
+      {
+        id: 'sec-close-4',
+        title: '4. Cleaning, supplies & final walkthrough',
+        items: [
+          {
+            id: 'close-cleaning',
+            title: 'Complete assigned back-of-house and counter cleaning tasks',
+            instructions: '',
+            response_type: 'checkbox',
+            required: true,
+            blocking: false,
+            allow_na: false,
+          },
+          {
+            id: 'close-handoff-note',
+            title: 'Handoff note for the next opening shift',
+            instructions: 'Summarize equipment quirks, low supplies, or restock priorities (optional).',
+            response_type: 'text',
+            required: false,
+            blocking: false,
+            allow_na: false,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+// Get YYYY-MM-DD in a specific IANA timezone (e.g., 'America/New_York')
+function getOperationalDateInTimezone(timezone = 'America/New_York', dateObj = new Date()) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(dateObj);
+    const y = parts.find((p) => p.type === 'year')?.value;
+    const m = parts.find((p) => p.type === 'month')?.value;
+    const d = parts.find((p) => p.type === 'day')?.value;
+    if (y && m && d) return `${y}-${m}-${d}`;
+  } catch (e) {
+    // Fallback to local YYYY-MM-DD
+  }
+  return getTodayLocalYYYYMMDD();
+}
+
+function formatOperationalDateDisplay(yyyyMmDd) {
+  if (!yyyyMmDd) return '';
+  const [y, m, d] = yyyyMmDd.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+// Evaluates whether a single item's response is unfavorable
+function isItemResponseUnfavorable(item, resp) {
+  if (!resp || !resp.answered) return false;
+  if (resp.value === 'na') return false;
+  if (item.response_type === 'yes_no') {
+    return resp.value === 'no';
+  }
+  if (item.response_type === 'number') {
+    const num = Number(resp.value);
+    if (Number.isNaN(num)) return false;
+    if (typeof item.min_acceptable === 'number' && num < item.min_acceptable) return true;
+    if (typeof item.max_acceptable === 'number' && num > item.max_acceptable) return true;
+  }
+  return false;
+}
+
+// Evaluates a checklist run's completion counts, blockers, waivers, and explicit outcome
+function evaluateChecklistRun(run, storeIssues = []) {
+  const sections = run?.template_snapshot?.sections || [];
+  const responses = run?.responses || {};
+  const isOpening = run?.type === 'opening';
+
+  let totalItems = 0;
+  let answeredItems = 0;
+  const missingRequired = [];
+  const unresolvedBlocking = [];
+  const nonBlockingIssues = [];
+  const waivedItems = [];
+
+  const issueMap = {};
+  (storeIssues || []).forEach((iss) => {
+    issueMap[iss.id] = iss;
+  });
+
+  sections.forEach((sec) => {
+    (sec.items || []).forEach((item) => {
+      totalItems += 1;
+      const resp = responses[item.id] || {};
+      const isAnswered = Boolean(resp.answered);
+      const isWaived = Boolean(resp.waived);
+
+      if (isAnswered || isWaived) {
+        answeredItems += 1;
+      }
+
+      if (isWaived) {
+        waivedItems.push({ item, resp, sectionTitle: sec.title });
+      }
+
+      if (item.required && !isAnswered && !isWaived) {
+        missingRequired.push({ item, sectionTitle: sec.title });
+      }
+
+      const unfavorable = isItemResponseUnfavorable(item, resp);
+      const hasManualIssue = Boolean(
+        (resp.issue_note && resp.issue_note.trim().length > 0) ||
+          (resp.issue_title && resp.issue_title.trim().length > 0) ||
+          resp.report_problem_open ||
+          resp.linked_issue_id
+      );
+
+      // If this item links to a persistent store issue that is already resolved, do not treat it as an active blocker
+      const linkedIssue = resp.linked_issue_id ? issueMap[resp.linked_issue_id] : null;
+      const sourceIssue = (storeIssues || []).find(
+        (iss) => iss.source_run_id === run?.id && iss.source_item_id === item.id
+      );
+      const effectiveIssue = linkedIssue || sourceIssue;
+      const isIssueResolved = effectiveIssue && effectiveIssue.status === 'resolved';
+
+      if ((unfavorable || hasManualIssue) && !isIssueResolved) {
+        const blocksOpening =
+          Boolean(item.blocking) ||
+          Boolean(resp.blocks_opening) ||
+          Boolean(effectiveIssue?.blocking);
+
+        if (blocksOpening) {
+          unresolvedBlocking.push({
+            item,
+            resp,
+            effectiveIssue,
+            sectionTitle: sec.title,
+          });
+        } else {
+          nonBlockingIssues.push({
+            item,
+            resp,
+            effectiveIssue,
+            sectionTitle: sec.title,
+          });
+        }
+      }
+    });
+  });
+
+  // Also include any active blocking store issues carried into Opening even if not yet linked to a specific row
+  if (isOpening) {
+    (storeIssues || []).forEach((iss) => {
+      if (
+        iss.store_id === run?.store_id &&
+        iss.status !== 'resolved' &&
+        iss.blocking &&
+        !unresolvedBlocking.some((b) => b.effectiveIssue?.id === iss.id)
+      ) {
+        unresolvedBlocking.push({
+          item: { id: iss.source_item_id || iss.id, title: iss.title, blocking: true },
+          resp: { issue_note: iss.description, workaround: iss.workaround },
+          effectiveIssue: iss,
+          sectionTitle: 'Carried-over store blocker',
+        });
+      }
+    });
+  }
+
+  const canSubmit = missingRequired.length === 0;
+
+  let outcomeCode = '';
+  let outcomeLabel = '';
+  let outcomeTone = 'neutral'; // 'positive' | 'warning' | 'danger' | 'neutral'
+  let outcomeReason = '';
+
+  if (isOpening) {
+    if (unresolvedBlocking.length > 0) {
+      outcomeCode = 'not_ready';
+      outcomeLabel = 'Not ready';
+      outcomeTone = 'danger';
+      outcomeReason = `${unresolvedBlocking.length} blocking issue${
+        unresolvedBlocking.length === 1 ? ' requires' : 's require'
+      } resolution before opening.`;
+    } else if (missingRequired.length > 0) {
+      outcomeCode = 'not_ready';
+      outcomeLabel = 'Not ready';
+      outcomeTone = 'danger';
+      outcomeReason = `${missingRequired.length} required item${
+        missingRequired.length === 1 ? ' is' : 's are'
+      } still unanswered.`;
+    } else if (nonBlockingIssues.length > 0 || waivedItems.length > 0) {
+      outcomeCode = 'ready_with_issues';
+      outcomeLabel = 'Ready with issues';
+      outcomeTone = 'warning';
+      const parts = [];
+      if (nonBlockingIssues.length > 0) {
+        parts.push(
+          `${nonBlockingIssues.length} non-blocking issue${
+            nonBlockingIssues.length === 1 ? '' : 's'
+          } tracked`
+        );
+      }
+      if (waivedItems.length > 0) {
+        parts.push(
+          `${waivedItems.length} authorized waiver${waivedItems.length === 1 ? '' : 's'}`
+        );
+      }
+      outcomeReason = `All blocking checks passed, with ${parts.join(' and ')}.`;
+    } else {
+      outcomeCode = 'ready_to_open';
+      outcomeLabel = 'Ready to open';
+      outcomeTone = 'positive';
+      outcomeReason = 'All required checks are answered with no unresolved blocking issues.';
+    }
+  } else {
+    // Store Closing Outcomes (never claims "safe/secure/compliant")
+    if (missingRequired.length > 0) {
+      outcomeCode = 'incomplete';
+      outcomeLabel = 'Incomplete';
+      outcomeTone = 'danger';
+      outcomeReason = `${missingRequired.length} required closing item${
+        missingRequired.length === 1 ? ' remains' : 's remain'
+      } unanswered.`;
+    } else if (
+      unresolvedBlocking.length > 0 ||
+      nonBlockingIssues.length > 0 ||
+      waivedItems.length > 0
+    ) {
+      outcomeCode = 'submitted_with_issues';
+      outcomeLabel = 'Submitted with issues';
+      outcomeTone = 'warning';
+      const totalIssues = unresolvedBlocking.length + nonBlockingIssues.length;
+      outcomeReason =
+        totalIssues > 0
+          ? `Closing checklist submitted with ${totalIssues} unresolved issue${
+              totalIssues === 1 ? '' : 's'
+            } for handoff.`
+          : `Closing checklist submitted with ${waivedItems.length} authorized waiver${
+              waivedItems.length === 1 ? '' : 's'
+            }.`;
+    } else {
+      outcomeCode = 'closing_complete';
+      outcomeLabel = 'Checklist complete';
+      outcomeTone = 'positive';
+      outcomeReason = 'All required closing checks have been recorded.';
+    }
+  }
+
+  return {
+    totalItems,
+    answeredItems,
+    missingRequired,
+    unresolvedBlocking,
+    nonBlockingIssues,
+    waivedItems,
+    canSubmit,
+    outcomeCode,
+    outcomeLabel,
+    outcomeTone,
+    outcomeReason,
+  };
+}
+
+// ============================================================================
+// DATE HELPERS (Timezone-safe Date-Only vs Timed Deadlines)
+// ============================================================================
+function getTodayLocalYYYYMMDD() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getRelativeDateYYYYMMDD(offsetDays) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatTaskDueLabel(task) {
+  const todayStr = getTodayLocalYYYYMMDD();
+  const tomorrowStr = getRelativeDateYYYYMMDD(1);
+
+  if (task.due_date) {
+    if (task.due_date === todayStr) return { label: 'Today', isOverdue: false, isToday: true };
+    if (task.due_date === tomorrowStr) return { label: 'Tomorrow', isOverdue: false, isToday: false };
+    const isOverdue = task.due_date < todayStr && task.status !== 'completed';
+    const [y, m, d] = task.due_date.split('-').map(Number);
+    const localDate = new Date(y, m - 1, d);
+    const formatted = localDate.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return { label: formatted, isOverdue, isToday: false };
+  }
+
+  if (task.due_at) {
+    const dt = new Date(task.due_at);
+    const dtDateStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const isOverdue = dt.getTime() < Date.now() && task.status !== 'completed';
+    const isToday = dtDateStr === todayStr;
+    const timeStr = dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    if (isToday) return { label: `Today, ${timeStr}`, isOverdue, isToday: true };
+    const dateStr = dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+    return { label: `${dateStr}, ${timeStr}`, isOverdue, isToday: false };
+  }
+
+  return null;
+}
+
+// ============================================================================
+// ISOLATED DEMO SEED DATA GENERATOR
+// ============================================================================
+function buildDemoSeedData(ownerId) {
+  const now = new Date().toISOString();
+  const today = getTodayLocalYYYYMMDD();
+  const tomorrow = getRelativeDateYYYYMMDD(1);
+  const yesterday = getRelativeDateYYYYMMDD(-1);
+
+  const lists = [
+    {
+      id: 'demo-list-weekend',
+      owner_id: ownerId,
+      title: 'Weekend Getaway',
+      description: 'Cabin trip upstate — packing, snacks, and route prep.',
+      color: 'sage',
+      icon: 'compass',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'demo-list-apartment',
+      owner_id: ownerId,
+      title: 'Apartment Reset',
+      description: 'Sunday tidy-up so Monday morning feels effortless.',
+      color: 'terracotta',
+      icon: 'home',
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'demo-list-sideproject',
+      owner_id: ownerId,
+      title: 'Side Project Launch',
+      description: 'Final polish before sharing the beta link with early testers.',
+      color: 'cobalt',
+      icon: 'rocket',
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  const tasks = [
+    // Weekend Getaway
+    {
+      id: 'demo-task-1',
+      list_id: 'demo-list-weekend',
+      title: 'Confirm cabin check-in code with host',
+      notes: 'Lockbox code usually arrives 24 hours ahead via message.',
+      status: 'completed',
+      assignee_id: null,
+      due_date: yesterday,
+      due_at: null,
+      position: 1000,
+      completed_at: now,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'demo-task-2',
+      list_id: 'demo-list-weekend',
+      title: 'Download offline maps for the mountain pass',
+      notes: 'Cell reception drops right after exit 19.',
+      status: 'active',
+      assignee_id: null,
+      due_date: today,
+      due_at: null,
+      position: 2000,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'demo-task-3',
+      list_id: 'demo-list-weekend',
+      title: 'Pack pour-over coffee kit and beans',
+      notes: '',
+      status: 'active',
+      assignee_id: null,
+      due_date: tomorrow,
+      due_at: null,
+      position: 3000,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+    // Apartment Reset
+    {
+      id: 'demo-task-4',
+      list_id: 'demo-list-apartment',
+      title: 'Clear kitchen counters and run dishwasher',
+      notes: '',
+      status: 'active',
+      assignee_id: null,
+      due_date: today,
+      due_at: null,
+      position: 1000,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+    {
+      id: 'demo-task-5',
+      list_id: 'demo-list-apartment',
+      title: 'Water indoor plants and herbs',
+      notes: '',
+      status: 'active',
+      assignee_id: null,
+      due_date: today,
+      due_at: null,
+      position: 2000,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+    // Side Project Launch
+    {
+      id: 'demo-task-6',
+      list_id: 'demo-list-sideproject',
+      title: 'Double-check mobile layout on narrow viewports',
+      notes: 'Verify touch targets and bottom sheet drawer.',
+      status: 'active',
+      assignee_id: null,
+      due_date: tomorrow,
+      due_at: null,
+      position: 1000,
+      completed_at: null,
+      created_at: now,
+      updated_at: now,
+    },
+  ];
+
+  return { lists, tasks };
+}
+
+// Isolated Demo Store Workspace Seed (Demonstrates the 10-step Closing -> Handoff -> Opening -> Resolution story)
+function buildStoreOpsDemoSeed(ownerId) {
+  const now = new Date().toISOString();
+  const storeTimezone = 'America/New_York';
+  const opDate = getOperationalDateInTimezone(storeTimezone);
+  const yesterdayDate = getRelativeDateYYYYMMDD(-1);
+  const openingTpl = STARTER_OPERATIONAL_TEMPLATES[0];
+  const closingTpl = STARTER_OPERATIONAL_TEMPLATES[1];
+
+  const stores = [
+    {
+      id: 'demo-store-downtown',
+      owner_id: ownerId,
+      name: 'Downtown Flagship',
+      code: 'STR-01',
+      timezone: storeTimezone,
+      shift_label: 'Full Day',
+      created_at: now,
+    },
+    {
+      id: 'demo-store-westside',
+      owner_id: ownerId,
+      name: 'Westside Market',
+      code: 'STR-02',
+      timezone: 'America/Chicago',
+      shift_label: 'Full Day',
+      created_at: now,
+    },
+  ];
+
+  // Previous submitted closing run + in-progress opening run
+  const runs = [
+    {
+      id: 'demo-run-closing-prev',
+      store_id: 'demo-store-downtown',
+      store_name: 'Downtown Flagship',
+      store_timezone: storeTimezone,
+      operational_date: yesterdayDate,
+      shift_label: 'Evening Closing',
+      type: 'closing',
+      template_id: closingTpl.id,
+      template_version: closingTpl.version,
+      template_snapshot: JSON.parse(JSON.stringify(closingTpl)),
+      status: 'submitted',
+      started_by: ownerId,
+      started_by_name: 'Jordan Lee (Demo Closer)',
+      started_at: now,
+      submitted_at: now,
+      submitted_by_name: 'Jordan Lee (Demo Closer)',
+      outcome: {
+        code: 'submitted_with_issues',
+        label: 'Submitted with issues',
+        tone: 'warning',
+        reason: 'Closing checklist submitted with 2 unresolved issues for handoff.',
+        submitted_issues_snapshot: [
+          {
+            issue_id: 'demo-issue-printer',
+            title: 'Receipt printer disconnects',
+            status_at_submission: 'open',
+            blocking_at_submission: false,
+            workaround_at_submission: 'Use register 2 for printed receipts',
+            owner_at_submission: 'Alex Rivera (Demo)',
+          },
+          {
+            issue_id: 'demo-issue-bags',
+            title: 'Low stock of medium shopping bags (1 bundle left)',
+            status_at_submission: 'open',
+            blocking_at_submission: false,
+            workaround_at_submission: 'Use large kraft bags at Register 1 if needed',
+            owner_at_submission: 'Samira Patel (Demo)',
+          },
+        ],
+      },
+      reopen_history: [],
+      responses: {
+        'close-tidy': {
+          answered: true,
+          value: true,
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-displays': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-printer': {
+          answered: true,
+          value: 'no',
+          issue_title: 'Receipt printer disconnects',
+          issue_note: 'Register 1 loses USB connection intermittently during batch print.',
+          workaround: 'Use register 2 for printed receipts',
+          owner_name: 'Alex Rivera (Demo)',
+          blocks_opening: false,
+          flagged_for_next_opening: true,
+          linked_issue_id: 'demo-issue-printer',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-devices': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-shutdown': {
+          answered: true,
+          value: true,
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-pos-batch': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-bags-count': {
+          answered: true,
+          value: 1,
+          issue_title: 'Low stock of medium shopping bags (1 bundle left)',
+          issue_note: 'Only 1 bundle of medium shopping bags left in front stock.',
+          workaround: 'Use large kraft bags at Register 1 if needed',
+          owner_name: 'Samira Patel (Demo)',
+          blocks_opening: false,
+          flagged_for_next_opening: true,
+          linked_issue_id: 'demo-issue-bags',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-cleaning': {
+          answered: true,
+          value: true,
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+        'close-handoff-note': {
+          answered: true,
+          value: 'Register 1 receipt printer needs cable swap; use Register 2 until Alex checks it.',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Jordan Lee (Demo)',
+          updated_at: now,
+        },
+      },
+    },
+    {
+      id: 'demo-run-opening-today',
+      store_id: 'demo-store-downtown',
+      store_name: 'Downtown Flagship',
+      store_timezone: storeTimezone,
+      operational_date: opDate,
+      shift_label: 'Morning Opening',
+      type: 'opening',
+      template_id: openingTpl.id,
+      template_version: openingTpl.version,
+      template_snapshot: JSON.parse(JSON.stringify(openingTpl)),
+      status: 'in_progress', // 'in_progress' | 'submitted'
+      started_by: ownerId,
+      started_by_name: 'Alex Rivera (Demo Opener)',
+      started_at: now,
+      submitted_at: null,
+      submitted_by_name: null,
+      outcome: null,
+      reopen_history: [],
+      responses: {
+        'open-access': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Alex Rivera (Demo)',
+          updated_at: now,
+        },
+        'open-damage': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Alex Rivera (Demo)',
+          updated_at: now,
+        },
+        'open-prev-notes': {
+          answered: true,
+          value: true,
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Alex Rivera (Demo)',
+          updated_at: now,
+        },
+        'open-team-present': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Alex Rivera (Demo)',
+          updated_at: now,
+        },
+        'open-pos': {
+          answered: true,
+          value: 'yes',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Alex Rivera (Demo)',
+          updated_at: now,
+        },
+        'open-handhelds': {
+          answered: true,
+          value: 'na',
+          issue_note: '',
+          waived: false,
+          updated_by_name: 'Samira Patel (Demo)',
+          updated_at: now,
+        },
+      },
+    },
+  ];
+
+  // Store-level persistent issues carried across shifts without daily duplication
+  const issues = [
+    {
+      id: 'demo-issue-printer',
+      store_id: 'demo-store-downtown',
+      source_run_id: 'demo-run-closing-prev',
+      source_run_label: `Store Closing · ${yesterdayDate}`,
+      source_item_id: 'close-printer',
+      linked_run_ids: ['demo-run-closing-prev'],
+      title: 'Receipt printer disconnects',
+      description: 'Register 1 loses USB connection intermittently during batch print.',
+      workaround: 'Use register 2 for printed receipts',
+      blocking: false,
+      flagged_for_next_opening: true,
+      status: 'open', // 'open' | 'in_progress' | 'resolved'
+      owner_name: 'Alex Rivera (Demo)',
+      assignee_name: 'Alex Rivera (Demo)',
+      acknowledged_by: null,
+      acknowledged_at: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_note: '',
+      created_by_name: 'Jordan Lee (Demo Closer)',
+      created_at: now,
+      reopen_history: [],
+      updates: [
+        {
+          id: 'upd-printer-1',
+          author_name: 'Jordan Lee (Demo Closer)',
+          text: 'Reported during closing wrap-up. Workaround: Use Register 2 until cable is replaced.',
+          created_at: now,
+        },
+      ],
+    },
+    {
+      id: 'demo-issue-bags',
+      store_id: 'demo-store-downtown',
+      source_run_id: 'demo-run-closing-prev',
+      source_run_label: `Store Closing · ${yesterdayDate}`,
+      source_item_id: 'close-bags-count',
+      linked_run_ids: ['demo-run-closing-prev'],
+      title: 'Low stock of medium shopping bags (1 bundle left)',
+      description: 'Need restock from backroom or morning delivery pallet.',
+      workaround: 'Use large kraft bags at Register 1 if needed',
+      blocking: false,
+      flagged_for_next_opening: true,
+      status: 'in_progress',
+      owner_name: 'Samira Patel (Demo)',
+      assignee_name: 'Samira Patel (Demo)',
+      acknowledged_by: 'Alex Rivera (Demo Opener)',
+      acknowledged_at: now,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_note: '',
+      created_by_name: 'Jordan Lee (Demo Closer)',
+      created_at: now,
+      reopen_history: [],
+      updates: [
+        {
+          id: 'upd-1',
+          author_name: 'Alex Rivera (Demo Opener)',
+          text: 'Confirmed 4 boxes on morning delivery manifest; will restock at 8:45 AM.',
+          created_at: now,
+        },
+      ],
+    },
+  ];
+
+  return { stores, runs, issues };
+}
+
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
 export default function App() {
+  // Auth & Persistence Mode
+  const [user, setUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isLocalMode, setIsLocalMode] = useState(!isFirebaseConfigured);
+
+  // Core Data State
+  const [lists, setLists] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [loadingData, setLoadingData] = useState(true);
+  const [syncError, setSyncError] = useState(null);
+  // Store Operations State (Phase 1 & 2: Stores, Templates, Runs, Store-Level Issues)
+  const [stores, setStores] = useState([]);
+  const [selectedStoreId, setSelectedStoreId] = useState('');
+  const [operationalTemplates, setOperationalTemplates] = useState(STARTER_OPERATIONAL_TEMPLATES);
+  const [runs, setRuns] = useState([]);
+  const [issues, setIssues] = useState([]);
+  const [activeRunId, setActiveRunId] = useState(null);
+  const [startRunModalType, setStartRunModalType] = useState(null); // 'opening' | 'closing' | null
+  const [activeOpsRole, setActiveOpsRole] = useState('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
+
+  // Navigation & UI State
+  const [activeDestination, setActiveDestination] = useState('today'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
+  const [selectedListId, setSelectedListId] = useState(null);
+  const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [isCreateListOpen, setIsCreateListOpen] = useState(false);
+  const [showCompletedTasks, setShowCompletedTasks] = useState(false);
+
+  // Celebration tracking (prevent repeated celebration after refresh)
+  const celebratedListIdsRef = useRef(new Set());
+  const [celebratingListId, setCelebratingListId] = useState(null);
+
+  // Toast & Undo State
+  const [toast, setToast] = useState(null);
+  const toastTimeoutRef = useRef(null);
+
+  const showToast = (message, options = {}) => {
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    setToast({
+      id: Date.now(),
+      message,
+      type: options.type || 'info', // 'info' | 'error'
+      onUndo: options.onUndo || null,
+      onRetry: options.onRetry || null,
+    });
+    toastTimeoutRef.current = setTimeout(() => {
+      setToast(null);
+    }, options.duration || 5000);
+  };
+
+  // ==========================================================================
+  // 1. AUTHENTICATION LIFECYCLE
+  // ==========================================================================
+  useEffect(() => {
+    if (!isFirebaseConfigured || !auth) {
+      setUser({ uid: 'local-demo-user', displayName: 'You (Local)' });
+      setIsLocalMode(true);
+      setAuthReady(true);
+      setLoadingData(false);
+      return;
+    }
+
+    let isMounted = true;
+    const initAuth = async () => {
+      try {
+        if (initialAuthToken) {
+          await signInWithCustomToken(auth, initialAuthToken);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) {
+        console.error('Authentication failed, falling back to local mode:', err);
+        if (isMounted) {
+          setIsLocalMode(true);
+          setUser({ uid: 'local-fallback-user', displayName: 'You (Offline)' });
+          setAuthReady(true);
+          setLoadingData(false);
+        }
+      }
+    };
+
+    initAuth();
+
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      if (!isMounted) return;
+      if (firebaseUser) {
+        setUser(firebaseUser);
+        setIsLocalMode(false);
+      }
+      setAuthReady(true);
+    });
+
+    return () => {
+      isMounted = false;
+      unsubscribe();
+    };
+  }, []);
+
+  // ==========================================================================
+  // 2. FIRESTORE REALTIME SUBSCRIPTIONS (Strict User-Scoped Paths)
+  // ==========================================================================
+  useEffect(() => {
+    if (!authReady || !user || isLocalMode || !db) return;
+
+    setLoadingData(true);
+    setSyncError(null);
+
+    const listsCol = collection(db, 'artifacts', appId, 'users', user.uid, 'lists');
+    const tasksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'tasks');
+    const storesCol = collection(db, 'artifacts', appId, 'users', user.uid, 'stores');
+    const runsCol = collection(db, 'artifacts', appId, 'users', user.uid, 'runs');
+    const issuesCol = collection(db, 'artifacts', appId, 'users', user.uid, 'issues');
+
+    let listsLoaded = false;
+    let tasksLoaded = false;
+
+    const checkReady = () => {
+      if (listsLoaded && tasksLoaded) setLoadingData(false);
+    };
+
+    const unsubLists = onSnapshot(
+      listsCol,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        fetched.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+        setLists(fetched);
+        listsLoaded = true;
+        checkReady();
+      },
+      (err) => {
+        console.error('Error syncing lists:', err);
+        setSyncError('Unable to load your lists. Check your connection.');
+        setLoadingData(false);
+      }
+    );
+
+    const unsubTasks = onSnapshot(
+      tasksCol,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        fetched.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+        setTasks(fetched);
+        tasksLoaded = true;
+        checkReady();
+      },
+      (err) => {
+        console.error('Error syncing tasks:', err);
+        setSyncError('Unable to sync tasks. Check your connection.');
+        setLoadingData(false);
+      }
+    );
+
+    const unsubStores = onSnapshot(
+      storesCol,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        fetched.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+        setStores(fetched);
+      },
+      (err) => {
+        console.error('Error syncing stores:', err);
+      }
+    );
+
+    const unsubRuns = onSnapshot(
+      runsCol,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        fetched.sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''));
+        setRuns(fetched);
+      },
+      (err) => {
+        console.error('Error syncing runs:', err);
+      }
+    );
+
+    const unsubIssues = onSnapshot(
+      issuesCol,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+        fetched.sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+        setIssues(fetched);
+      },
+      (err) => {
+        console.error('Error syncing store issues:', err);
+      }
+    );
+
+    return () => {
+      unsubLists();
+      unsubTasks();
+      unsubStores();
+      unsubRuns();
+      unsubIssues();
+    };
+  }, [authReady, user, isLocalMode]);
+
+  // Keep selectedStoreId synced with available stores
+  useEffect(() => {
+    if (stores.length > 0 && (!selectedStoreId || !stores.some((s) => s.id === selectedStoreId))) {
+      setSelectedStoreId(stores[0].id);
+    }
+  }, [stores, selectedStoreId]);
+
+  // Pre-populate celebratedListIdsRef on initial load so existing 100% lists don't re-celebrate
+  useEffect(() => {
+    if (!loadingData && lists.length > 0) {
+      lists.forEach((list) => {
+        const listTasks = tasks.filter((t) => t.list_id === list.id);
+        if (listTasks.length > 0 && listTasks.every((t) => t.status === 'completed')) {
+          celebratedListIdsRef.current.add(list.id);
+        }
+      });
+    }
+  }, [loadingData]);
+
+  // ==========================================================================
+  // 3A. PERSONAL LIST & TASK MUTATIONS
+  // ==========================================================================
+  const handleLoadDemoData = async () => {
+    if (!user) return;
+    const { lists: demoLists, tasks: demoTasks } = buildDemoSeedData(user.uid);
+    try {
+      if (isLocalMode) {
+        setLists((prev) => {
+          const ids = new Set(prev.map((l) => l.id));
+          return [...prev, ...demoLists.filter((l) => !ids.has(l.id))];
+        });
+        setTasks((prev) => {
+          const ids = new Set(prev.map((t) => t.id));
+          return [...prev, ...demoTasks.filter((t) => !ids.has(t.id))];
+        });
+      } else {
+        const batch = writeBatch(db);
+        demoLists.forEach((l) => {
+          const { id, ...data } = l;
+          batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', id), data);
+        });
+        demoTasks.forEach((t) => {
+          const { id, ...data } = t;
+          batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', id), data);
+        });
+        await batch.commit();
+      }
+      showToast('Loaded sample personal lists');
+    } catch (err) {
+      console.error('Failed to load sample lists:', err);
+      showToast('Could not load sample lists.', { type: 'error' });
+    }
+  };
+
+  const handleCreateList = async ({ title, description, color, icon }) => {
+    if (!user || !title.trim()) return;
+    const now = new Date().toISOString();
+    const newList = {
+      owner_id: user.uid,
+      title: title.trim(),
+      description: (description || '').trim(),
+      color: color || 'terracotta',
+      icon: icon || 'layers',
+      created_at: now,
+      updated_at: now,
+    };
+
+    try {
+      if (isLocalMode) {
+        const id = `local-list-${Date.now()}`;
+        setLists((prev) => [...prev, { id, ...newList }]);
+        setSelectedListId(id);
+      } else {
+        const listsCol = collection(db, 'artifacts', appId, 'users', user.uid, 'lists');
+        const ref = await addDoc(listsCol, newList);
+        setSelectedListId(ref.id);
+      }
+      setIsCreateListOpen(false);
+      setActiveDestination('list-detail');
+      showToast(`Created "${newList.title}"`);
+    } catch (err) {
+      console.error('Failed to create list:', err);
+      showToast('Could not create list. Please try again.', { type: 'error' });
+    }
+  };
+
+  const handleUpdateList = async (listId, updates) => {
+    if (!user || !listId) return;
+    const now = new Date().toISOString();
+    const payload = { ...updates, updated_at: now };
+
+    try {
+      if (isLocalMode) {
+        setLists((prev) => prev.map((l) => (l.id === listId ? { ...l, ...payload } : l)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', listId), payload);
+      }
+    } catch (err) {
+      console.error('Failed to update list:', err);
+      showToast('Failed to save list changes.', { type: 'error' });
+    }
+  };
+
+  const handleDeleteList = async (listId) => {
+    if (!user || !listId) return;
+    const targetList = lists.find((l) => l.id === listId);
+    const listTasks = tasks.filter((t) => t.list_id === listId);
+    if (!targetList) return;
+
+    try {
+      if (isLocalMode) {
+        setLists((prev) => prev.filter((l) => l.id !== listId));
+        setTasks((prev) => prev.filter((t) => t.list_id !== listId));
+      } else {
+        const batch = writeBatch(db);
+        batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', listId));
+        listTasks.forEach((t) => {
+          batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', t.id));
+        });
+        await batch.commit();
+      }
+
+      if (selectedListId === listId) {
+        setSelectedListId(null);
+        setActiveDestination('lists');
+      }
+
+      showToast(`Deleted "${targetList.title}"`, {
+        onUndo: async () => {
+          if (isLocalMode) {
+            setLists((prev) => [...prev, targetList]);
+            setTasks((prev) => [...prev, ...listTasks]);
+          } else {
+            const batch = writeBatch(db);
+            const { id: lId, ...lData } = targetList;
+            batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', lId), lData);
+            listTasks.forEach((t) => {
+              const { id: tId, ...tData } = t;
+              batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData);
+            });
+            await batch.commit();
+          }
+        },
+      });
+    } catch (err) {
+      console.error('Failed to delete list:', err);
+      showToast('Could not delete list.', { type: 'error' });
+    }
+  };
+
+  const handleAddTasks = async (listId, rawTitles, extraFields = {}) => {
+    if (!user || !listId || !Array.isArray(rawTitles)) return;
+    const cleaned = rawTitles
+      .map((line) => line.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(Boolean);
+    if (cleaned.length === 0) return;
+
+    const now = new Date().toISOString();
+    const existingPositions = tasks
+      .filter((t) => t.list_id === listId)
+      .map((t) => t.position ?? 0);
+    let nextPos = existingPositions.length > 0 ? Math.max(...existingPositions) + 1000 : 1000;
+
+    const newTaskItems = cleaned.map((title) => {
+      const item = {
+        list_id: listId,
+        title,
+        notes: '',
+        status: 'active',
+        assignee_id: null,
+        due_date: extraFields.due_date || null,
+        due_at: extraFields.due_at || null,
+        position: nextPos,
+        completed_at: null,
+        created_at: now,
+        updated_at: now,
+      };
+      nextPos += 1000;
+      return item;
+    });
+
+    try {
+      if (isLocalMode) {
+        const withIds = newTaskItems.map((item, idx) => ({
+          id: `local-task-${Date.now()}-${idx}`,
+          ...item,
+        }));
+        setTasks((prev) => [...prev, ...withIds]);
+      } else {
+        const batch = writeBatch(db);
+        const tasksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'tasks');
+        newTaskItems.forEach((item) => {
+          batch.set(doc(tasksCol), item);
+        });
+        await batch.commit();
+      }
+      if (cleaned.length > 1) {
+        showToast(`Added ${cleaned.length} tasks`);
+      }
+    } catch (err) {
+      console.error('Failed to add tasks:', err);
+      showToast('Failed to save tasks. Please retry.', {
+        type: 'error',
+        onRetry: () => handleAddTasks(listId, rawTitles, extraFields),
+      });
+    }
+  };
+
+  const handleUpdateTask = async (taskId, updates) => {
+    if (!user || !taskId) return;
+    const now = new Date().toISOString();
+    const payload = { ...updates, updated_at: now };
+
+    try {
+      if (isLocalMode) {
+        setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, ...payload } : t)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', taskId), payload);
+      }
+    } catch (err) {
+      console.error('Failed to update task:', err);
+      showToast('Could not save task changes.', { type: 'error' });
+    }
+  };
+
+  const handleToggleTaskStatus = async (task) => {
+    if (!user || !task) return;
+    const wasCompleted = task.status === 'completed';
+    const nextStatus = wasCompleted ? 'active' : 'completed';
+    const now = new Date().toISOString();
+    const updates = {
+      status: nextStatus,
+      completed_at: nextStatus === 'completed' ? now : null,
+      updated_at: now,
+    };
+
+    try {
+      if (isLocalMode) {
+        setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, ...updates } : t)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', task.id), updates);
+      }
+
+      // Check for subtle one-time celebration when a non-empty list reaches 100%
+      if (nextStatus === 'completed') {
+        const siblingTasks = tasks.filter((t) => t.list_id === task.list_id);
+        const allWillBeDone =
+          siblingTasks.length > 0 &&
+          siblingTasks.every((t) => (t.id === task.id ? true : t.status === 'completed'));
+
+        if (allWillBeDone && !celebratedListIdsRef.current.has(task.list_id)) {
+          celebratedListIdsRef.current.add(task.list_id);
+          setCelebratingListId(task.list_id);
+          setTimeout(() => {
+            setCelebratingListId((curr) => (curr === task.list_id ? null : curr));
+          }, 4000);
+        }
+
+        showToast(`Completed "${task.title}"`, {
+          onUndo: () => handleUpdateTask(task.id, { status: 'active', completed_at: null }),
+        });
+      }
+    } catch (err) {
+      console.error('Failed to toggle task:', err);
+      showToast('Could not update task status.', {
+        type: 'error',
+        onRetry: () => handleToggleTaskStatus(task),
+      });
+    }
+  };
+
+  const handleDeleteTask = async (task) => {
+    if (!user || !task) return;
+    if (selectedTaskId === task.id) setSelectedTaskId(null);
+
+    try {
+      if (isLocalMode) {
+        setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      } else {
+        await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', task.id));
+      }
+
+      showToast(`Deleted "${task.title}"`, {
+        onUndo: async () => {
+          const { id: tId, ...tData } = task;
+          if (isLocalMode) {
+            setTasks((prev) => [...prev, task]);
+          } else {
+            await writeBatch(db)
+              .set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData)
+              .commit();
+          }
+        },
+      });
+    } catch (err) {
+      console.error('Failed to delete task:', err);
+      showToast('Could not delete task.', { type: 'error' });
+    }
+  };
+
+  // ==========================================================================
+  // 3B. STORE OPERATIONS MUTATIONS (Stores, Runs, Responses, Issues, Handoffs)
+  // ==========================================================================
+  const handleLoadStoreDemo = async () => {
+    if (!user) return;
+    const { stores: demoStores, runs: demoRuns, issues: demoIssues } = buildStoreOpsDemoSeed(
+      user.uid
+    );
+    try {
+      if (isLocalMode) {
+        setStores((prev) => {
+          const ids = new Set(prev.map((s) => s.id));
+          return [...prev, ...demoStores.filter((s) => !ids.has(s.id))];
+        });
+        setRuns((prev) => {
+          const ids = new Set(prev.map((r) => r.id));
+          return [...prev, ...demoRuns.filter((r) => !ids.has(r.id))];
+        });
+        setIssues((prev) => {
+          const ids = new Set(prev.map((i) => i.id));
+          return [...prev, ...demoIssues.filter((i) => !ids.has(i.id))];
+        });
+      } else {
+        const batch = writeBatch(db);
+        demoStores.forEach((s) => {
+          const { id, ...data } = s;
+          batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'stores', id), data);
+        });
+        demoRuns.forEach((r) => {
+          const { id, ...data } = r;
+          batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'runs', id), data);
+        });
+        demoIssues.forEach((iss) => {
+          const { id, ...data } = iss;
+          batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', id), data);
+        });
+        await batch.commit();
+      }
+      setSelectedStoreId(demoStores[0].id);
+      showToast('Loaded demo store workspace with handoff issues');
+    } catch (err) {
+      console.error('Failed to load store demo:', err);
+      showToast('Could not load store demo workspace.', { type: 'error' });
+    }
+  };
+
+  const handleCreateStore = async ({ name, timezone, code }) => {
+    if (!user || !name.trim()) return;
+    const now = new Date().toISOString();
+    const payload = {
+      owner_id: user.uid,
+      name: name.trim(),
+      code: (code || 'STORE').trim().toUpperCase(),
+      timezone: timezone || 'America/New_York',
+      shift_label: 'Full Day',
+      created_at: now,
+    };
+
+    try {
+      if (isLocalMode) {
+        const id = `local-store-${Date.now()}`;
+        setStores((prev) => [...prev, { id, ...payload }]);
+        setSelectedStoreId(id);
+      } else {
+        const storesCol = collection(db, 'artifacts', appId, 'users', user.uid, 'stores');
+        const ref = await addDoc(storesCol, payload);
+        setSelectedStoreId(ref.id);
+      }
+      showToast(`Added store "${payload.name}"`);
+    } catch (err) {
+      console.error('Failed to create store:', err);
+      showToast('Could not create store.', { type: 'error' });
+    }
+  };
+
+  const handleStartChecklistRun = async ({ storeId, type, operationalDate, shiftLabel }) => {
+    if (!user || !storeId) return;
+    const store = stores.find((s) => s.id === storeId);
+    const template = operationalTemplates.find((t) => t.type === type);
+    if (!store || !template) return;
+
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'You (Current User)';
+    const newRun = {
+      store_id: store.id,
+      store_name: store.name,
+      store_timezone: store.timezone,
+      operational_date: operationalDate,
+      shift_label: (shiftLabel || (type === 'opening' ? 'Morning Opening' : 'Evening Closing')).trim(),
+      type,
+      template_id: template.id,
+      template_version: template.version || 1,
+      // Deep copy snapshot so future template edits do not alter this run
+      template_snapshot: JSON.parse(JSON.stringify(template)),
+      status: 'in_progress',
+      started_by: user.uid,
+      started_by_name: actorName,
+      started_at: now,
+      submitted_at: null,
+      submitted_by_name: null,
+      outcome: null,
+      reopen_history: [],
+      responses: {},
+    };
+
+    try {
+      if (isLocalMode) {
+        const id = `local-run-${Date.now()}`;
+        setRuns((prev) => [{ id, ...newRun }, ...prev]);
+        setActiveRunId(id);
+      } else {
+        const runsCol = collection(db, 'artifacts', appId, 'users', user.uid, 'runs');
+        const ref = await addDoc(runsCol, newRun);
+        setActiveRunId(ref.id);
+      }
+      setStartRunModalType(null);
+      setActiveDestination('run-detail');
+      showToast(`Started ${template.title} for ${store.name}`);
+    } catch (err) {
+      console.error('Failed to start checklist run:', err);
+      showToast('Could not start checklist run. Please retry.', { type: 'error' });
+    }
+  };
+
+  const handleUpdateRunResponse = async (runId, itemId, responsePatch) => {
+    if (!user || !runId) return;
+    const targetRun = runs.find((r) => r.id === runId);
+    if (!targetRun || targetRun.status === 'submitted') return;
+
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'You';
+    const existingResp = targetRun.responses?.[itemId] || {};
+    const nextResp = {
+      ...existingResp,
+      ...responsePatch,
+      updated_by_name: actorName,
+      updated_at: now,
+    };
+
+    const nextResponses = {
+      ...(targetRun.responses || {}),
+      [itemId]: nextResp,
+    };
+
+    // Find template item metadata to sync store-level issue without duplicates
+    let templateItem = null;
+    for (const sec of targetRun.template_snapshot?.sections || []) {
+      const found = (sec.items || []).find((it) => it.id === itemId);
+      if (found) {
+        templateItem = found;
+        break;
+      }
+    }
+
+    const unfavorable = templateItem ? isItemResponseUnfavorable(templateItem, nextResp) : false;
+    const hasNote = Boolean(
+      (nextResp.issue_note && nextResp.issue_note.trim().length > 0) ||
+        (nextResp.issue_title && nextResp.issue_title.trim().length > 0)
+    );
+    const isFlaggedNextOpening = Boolean(nextResp.flagged_for_next_opening);
+    const isExplicitlyLinked = Boolean(nextResp.linked_issue_id);
+    const shouldHaveIssue =
+      unfavorable || hasNote || isFlaggedNextOpening || Boolean(nextResp.report_problem_open);
+
+    // If user explicitly linked an existing store issue, reference it rather than creating a duplicate
+    const linkedExistingIssue = isExplicitlyLinked
+      ? issues.find((iss) => iss.id === nextResp.linked_issue_id)
+      : null;
+
+    const existingIssue =
+      linkedExistingIssue ||
+      issues.find(
+        (iss) => iss.source_run_id === runId && iss.source_item_id === itemId
+      );
+
+    const computedTitle =
+      nextResp.issue_title && nextResp.issue_title.trim().length > 0
+        ? nextResp.issue_title.trim()
+        : hasNote
+        ? nextResp.issue_note.trim()
+        : templateItem
+        ? `${templateItem.title} (${
+            nextResp.value === 'no'
+              ? 'Problem reported'
+              : typeof nextResp.value === 'number'
+              ? `Count: ${nextResp.value}`
+              : 'Flagged'
+          })`
+        : 'Reported issue';
+
+    const computedDescription =
+      nextResp.issue_note && nextResp.issue_note.trim().length > 0
+        ? nextResp.issue_note.trim()
+        : templateItem?.title || '';
+
+    const computedBlocking =
+      typeof nextResp.blocks_opening === 'boolean'
+        ? nextResp.blocks_opening
+        : Boolean(templateItem?.blocking);
+
+    const computedWorkaround = (nextResp.workaround || '').trim();
+    const computedOwner = (nextResp.owner_name || '').trim();
+
+    try {
+      if (isLocalMode) {
+        setRuns((prev) =>
+          prev.map((r) => (r.id === runId ? { ...r, responses: nextResponses } : r))
+        );
+
+        if (linkedExistingIssue) {
+          // Reference existing issue & append runId to linked_run_ids without duplicating
+          setIssues((prev) =>
+            prev.map((iss) => {
+              if (iss.id !== linkedExistingIssue.id) return iss;
+              const nextLinkedRuns = Array.from(
+                new Set([...(iss.linked_run_ids || [iss.source_run_id]), runId].filter(Boolean))
+              );
+              return {
+                ...iss,
+                linked_run_ids: nextLinkedRuns,
+                workaround: computedWorkaround || iss.workaround || '',
+                owner_name: computedOwner || iss.owner_name || '',
+                assignee_name: computedOwner || iss.assignee_name || '',
+                blocking: computedBlocking || Boolean(iss.blocking),
+              };
+            })
+          );
+        } else if (shouldHaveIssue && templateItem) {
+          if (existingIssue) {
+            setIssues((prev) =>
+              prev.map((iss) =>
+                iss.id === existingIssue.id
+                  ? {
+                      ...iss,
+                      title: computedTitle,
+                      description: computedDescription,
+                      workaround: computedWorkaround,
+                      owner_name: computedOwner,
+                      assignee_name: computedOwner,
+                      blocking: computedBlocking,
+                      flagged_for_next_opening: isFlaggedNextOpening,
+                    }
+                  : iss
+              )
+            );
+          } else {
+            const newIssueId = `local-issue-${runId}-${itemId}`;
+            nextResp.linked_issue_id = newIssueId;
+            const newIssue = {
+              id: newIssueId,
+              store_id: targetRun.store_id,
+              source_run_id: runId,
+              source_run_label: `${
+                targetRun.type === 'opening' ? 'Store Opening' : 'Store Closing'
+              } · ${targetRun.operational_date}`,
+              source_item_id: itemId,
+              linked_run_ids: [runId],
+              title: computedTitle,
+              description: computedDescription,
+              workaround: computedWorkaround,
+              blocking: computedBlocking,
+              flagged_for_next_opening:
+                targetRun.type === 'closing' ? true : isFlaggedNextOpening,
+              status: 'open',
+              owner_name: computedOwner,
+              assignee_name: computedOwner,
+              acknowledged_by: null,
+              acknowledged_at: null,
+              resolved_by: null,
+              resolved_at: null,
+              resolution_note: '',
+              created_by_name: actorName,
+              created_at: now,
+              reopen_history: [],
+              updates: [],
+            };
+            setIssues((prev) => [newIssue, ...prev]);
+          }
+        } else if (!shouldHaveIssue && existingIssue && existingIssue.status === 'open' && existingIssue.source_run_id === runId) {
+          setIssues((prev) => prev.filter((iss) => iss.id !== existingIssue.id));
+        }
+      } else {
+        const batch = writeBatch(db);
+        const runDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'runs', runId);
+        batch.update(runDoc, { [`responses.${itemId}`]: nextResp });
+
+        if (linkedExistingIssue) {
+          const issDoc = doc(
+            db,
+            'artifacts',
+            appId,
+            'users',
+            user.uid,
+            'issues',
+            linkedExistingIssue.id
+          );
+          const nextLinkedRuns = Array.from(
+            new Set(
+              [...(linkedExistingIssue.linked_run_ids || [linkedExistingIssue.source_run_id]), runId].filter(
+                Boolean
+              )
+            )
+          );
+          batch.update(issDoc, {
+            linked_run_ids: nextLinkedRuns,
+            workaround: computedWorkaround || linkedExistingIssue.workaround || '',
+            owner_name: computedOwner || linkedExistingIssue.owner_name || '',
+            assignee_name: computedOwner || linkedExistingIssue.assignee_name || '',
+            blocking: computedBlocking || Boolean(linkedExistingIssue.blocking),
+          });
+        } else if (shouldHaveIssue && templateItem) {
+          if (existingIssue) {
+            const issDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'issues', existingIssue.id);
+            batch.update(issDoc, {
+              title: computedTitle,
+              description: computedDescription,
+              workaround: computedWorkaround,
+              owner_name: computedOwner,
+              assignee_name: computedOwner,
+              blocking: computedBlocking,
+              flagged_for_next_opening: isFlaggedNextOpening,
+            });
+          } else {
+            const deterministicId = `iss_${runId}_${itemId}`;
+            const issDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'issues', deterministicId);
+            batch.set(issDoc, {
+              store_id: targetRun.store_id,
+              source_run_id: runId,
+              source_run_label: `${
+                targetRun.type === 'opening' ? 'Store Opening' : 'Store Closing'
+              } · ${targetRun.operational_date}`,
+              source_item_id: itemId,
+              linked_run_ids: [runId],
+              title: computedTitle,
+              description: computedDescription,
+              workaround: computedWorkaround,
+              blocking: computedBlocking,
+              flagged_for_next_opening:
+                targetRun.type === 'closing' ? true : isFlaggedNextOpening,
+              status: 'open',
+              owner_name: computedOwner,
+              assignee_name: computedOwner,
+              acknowledged_by: null,
+              acknowledged_at: null,
+              resolved_by: null,
+              resolved_at: null,
+              resolution_note: '',
+              created_by_name: actorName,
+              created_at: now,
+              reopen_history: [],
+              updates: [],
+            });
+          }
+        } else if (!shouldHaveIssue && existingIssue && existingIssue.status === 'open' && existingIssue.source_run_id === runId) {
+          const issDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'issues', existingIssue.id);
+          batch.delete(issDoc);
+        }
+
+        await batch.commit();
+      }
+    } catch (err) {
+      console.error('Failed to save response:', err);
+      showToast('Failed to save response. Check connection.', {
+        type: 'error',
+        onRetry: () => handleUpdateRunResponse(runId, itemId, responsePatch),
+      });
+    }
+  };
+
+  // Store-level Issue Handoff Actions (Acknowledge is separate from Status; Resolve records resolution note; Reopen preserves history)
+  const handleAcknowledgeIssue = async (issueId) => {
+    if (!user || !issueId) return;
+    const target = issues.find((i) => i.id === issueId);
+    if (!target) return;
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'Alex Rivera (Opener)';
+    const updates = {
+      // Keep status 'open' or 'in_progress' — acknowledging NEVER resolves or unblocks the issue
+      status: target.status === 'open' ? 'in_progress' : target.status,
+      acknowledged_by: actorName,
+      acknowledged_at: now,
+      updates: [
+        ...(target.updates || []),
+        {
+          id: `upd-ack-${Date.now()}`,
+          author_name: actorName,
+          text: 'Acknowledged handoff from previous shift.',
+          created_at: now,
+        },
+      ],
+    };
+
+    try {
+      if (isLocalMode) {
+        setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', issueId), updates);
+      }
+      showToast('Acknowledged handoff ("Seen" — issue remains active until resolved)');
+    } catch (err) {
+      console.error('Failed to acknowledge issue:', err);
+      showToast('Could not acknowledge issue.', { type: 'error' });
+    }
+  };
+
+  const handleAssignIssue = async (issueId, assigneeName, workaroundText) => {
+    if (!user || !issueId) return;
+    const cleanName = (assigneeName || '').trim();
+    const patch = {
+      owner_name: cleanName,
+      assignee_name: cleanName,
+    };
+    if (typeof workaroundText === 'string') {
+      patch.workaround = workaroundText.trim();
+    }
+    try {
+      if (isLocalMode) {
+        setIssues((prev) =>
+          prev.map((i) => (i.id === issueId ? { ...i, ...patch } : i))
+        );
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', issueId), patch);
+      }
+      showToast(cleanName ? `Owner set to ${cleanName}` : 'Updated issue details');
+    } catch (err) {
+      console.error('Failed to assign issue:', err);
+      showToast('Could not update issue owner.', { type: 'error' });
+    }
+  };
+
+  const handleAddIssueUpdate = async (issueId, noteText) => {
+    if (!user || !issueId || !noteText.trim()) return;
+    const target = issues.find((i) => i.id === issueId);
+    if (!target) return;
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'Alex Rivera (Opener)';
+    const nextUpdates = [
+      ...(target.updates || []),
+      {
+        id: `upd-${Date.now()}`,
+        author_name: actorName,
+        text: noteText.trim(),
+        created_at: now,
+      },
+    ];
+
+    try {
+      if (isLocalMode) {
+        setIssues((prev) =>
+          prev.map((i) => (i.id === issueId ? { ...i, updates: nextUpdates } : i))
+        );
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', issueId), {
+          updates: nextUpdates,
+        });
+      }
+      showToast('Added shift update');
+    } catch (err) {
+      console.error('Failed to add issue update:', err);
+      showToast('Could not add update.', { type: 'error' });
+    }
+  };
+
+  const handleResolveIssue = async (issueId, resolutionNote = '') => {
+    if (!user || !issueId) return;
+    const target = issues.find((i) => i.id === issueId);
+    if (!target) return;
+    const now = new Date().toISOString();
+    const actorName = user.displayName || target.owner_name || 'Alex Rivera';
+    const cleanNote = resolutionNote.trim() || 'Issue verified fixed.';
+    const updates = {
+      status: 'resolved',
+      resolved_by: actorName,
+      resolved_at: now,
+      resolution_note: cleanNote,
+      updates: [
+        ...(target.updates || []),
+        {
+          id: `upd-res-${Date.now()}`,
+          author_name: actorName,
+          text: `Resolved: ${cleanNote}`,
+          created_at: now,
+        },
+      ],
+    };
+
+    try {
+      if (isLocalMode) {
+        setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', issueId), updates);
+      }
+      showToast('Issue resolved — history and run links preserved');
+    } catch (err) {
+      console.error('Failed to resolve issue:', err);
+      showToast('Could not resolve issue.', { type: 'error' });
+    }
+  };
+
+  const handleReopenIssue = async (issueId, reason = '') => {
+    if (!user || !issueId || !reason.trim()) return;
+    const target = issues.find((i) => i.id === issueId);
+    if (!target) return;
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'Manager';
+    const reopenEntry = {
+      reopened_at: now,
+      reopened_by: actorName,
+      reason: reason.trim(),
+      previous_resolved_at: target.resolved_at,
+      previous_resolution_note: target.resolution_note,
+    };
+    const updates = {
+      status: 'open',
+      resolved_by: null,
+      resolved_at: null,
+      reopen_history: [...(target.reopen_history || []), reopenEntry],
+      updates: [
+        ...(target.updates || []),
+        {
+          id: `upd-reopen-${Date.now()}`,
+          author_name: actorName,
+          text: `Reopened issue: ${reason.trim()}`,
+          created_at: now,
+        },
+      ],
+    };
+
+    try {
+      if (isLocalMode) {
+        setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'issues', issueId), updates);
+      }
+      showToast('Reopened issue and restored active tracking');
+    } catch (err) {
+      console.error('Failed to reopen issue:', err);
+      showToast('Could not reopen issue.', { type: 'error' });
+    }
+  };
+
+  const handleCreateManualStoreIssue = async ({
+    storeId,
+    title,
+    details,
+    workaround,
+    ownerName,
+    blocking,
+    flaggedForOpening,
+  }) => {
+    if (!user || !storeId || !title.trim()) return;
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'You';
+    const newIssue = {
+      store_id: storeId,
+      source_run_id: null,
+      source_run_label: 'Direct store report',
+      source_item_id: null,
+      linked_run_ids: [],
+      title: title.trim(),
+      description: (details || '').trim(),
+      workaround: (workaround || '').trim(),
+      blocking: Boolean(blocking),
+      flagged_for_next_opening: Boolean(flaggedForOpening),
+      status: 'open',
+      owner_name: (ownerName || '').trim(),
+      assignee_name: (ownerName || '').trim(),
+      acknowledged_by: null,
+      acknowledged_at: null,
+      resolved_by: null,
+      resolved_at: null,
+      resolution_note: '',
+      created_by_name: actorName,
+      created_at: now,
+      reopen_history: [],
+      updates: [],
+    };
+
+    try {
+      if (isLocalMode) {
+        setIssues((prev) => [{ id: `local-issue-${Date.now()}`, ...newIssue }, ...prev]);
+      } else {
+        await addDoc(collection(db, 'artifacts', appId, 'users', user.uid, 'issues'), newIssue);
+      }
+      showToast('Recorded store issue');
+    } catch (err) {
+      console.error('Failed to create store issue:', err);
+      showToast('Could not record issue.', { type: 'error' });
+    }
+  };
+
+  const handleSubmitChecklistRun = async (runId) => {
+    if (!user || !runId) return;
+    const targetRun = runs.find((r) => r.id === runId);
+    if (!targetRun) return;
+
+    const storeScopedIssues = issues.filter((i) => i.store_id === targetRun.store_id);
+    const evaluation = evaluateChecklistRun(targetRun, storeScopedIssues);
+    if (!evaluation.canSubmit) {
+      showToast('Complete or waive all required items before submitting.', { type: 'error' });
+      return;
+    }
+
+    // Preserve historical snapshot of issues at the moment of submission
+    const referencedIssuesSnapshot = storeScopedIssues
+      .filter(
+        (iss) =>
+          iss.source_run_id === runId ||
+          (iss.linked_run_ids && iss.linked_run_ids.includes(runId))
+      )
+      .map((iss) => ({
+        issue_id: iss.id,
+        title: iss.title,
+        status_at_submission: iss.status,
+        blocking_at_submission: Boolean(iss.blocking),
+        workaround_at_submission: iss.workaround || '',
+        owner_at_submission: iss.owner_name || iss.assignee_name || '',
+      }));
+
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'You';
+    const updates = {
+      status: 'submitted',
+      submitted_at: now,
+      submitted_by_name: actorName,
+      outcome: {
+        code: evaluation.outcomeCode,
+        label: evaluation.outcomeLabel,
+        tone: evaluation.outcomeTone,
+        reason: evaluation.outcomeReason,
+        submitted_issues_snapshot: referencedIssuesSnapshot,
+      },
+    };
+
+    try {
+      if (isLocalMode) {
+        setRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, ...updates } : r)));
+      } else {
+        const runDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'runs', runId);
+        await updateDoc(runDoc, updates);
+      }
+      showToast(`Submitted · ${evaluation.outcomeLabel} (open issues remain active)`);
+    } catch (err) {
+      console.error('Failed to submit run:', err);
+      showToast('Could not submit checklist run.', {
+        type: 'error',
+        onRetry: () => handleSubmitChecklistRun(runId),
+      });
+    }
+  };
+
+  const handleReopenChecklistRun = async (runId, reason) => {
+    if (!user || !runId || !reason.trim()) return;
+    if (activeOpsRole !== 'manager') {
+      showToast('Only an authorized manager can reopen a submitted run.', { type: 'error' });
+      return;
+    }
+    const targetRun = runs.find((r) => r.id === runId);
+    if (!targetRun || targetRun.status !== 'submitted') return;
+
+    const now = new Date().toISOString();
+    const actorName = user.displayName || 'Manager';
+    const historyEntry = {
+      reopened_at: now,
+      reopened_by_name: actorName,
+      reason: reason.trim(),
+      previous_submitted_at: targetRun.submitted_at,
+      previous_outcome: targetRun.outcome,
+    };
+
+    const updates = {
+      status: 'in_progress',
+      reopen_history: [...(targetRun.reopen_history || []), historyEntry],
+    };
+
+    try {
+      if (isLocalMode) {
+        setRuns((prev) => prev.map((r) => (r.id === runId ? { ...r, ...updates } : r)));
+      } else {
+        const runDoc = doc(db, 'artifacts', appId, 'users', user.uid, 'runs', runId);
+        await updateDoc(runDoc, updates);
+      }
+      showToast('Checklist run reopened for edits');
+    } catch (err) {
+      console.error('Failed to reopen run:', err);
+      showToast('Could not reopen checklist run.', { type: 'error' });
+    }
+  };
+
+  // ==========================================================================
+  // 4. DERIVED VIEW DATA
+  // ==========================================================================
+  const todayStr = getTodayLocalYYYYMMDD();
+
+  const { todayTasks, overdueTasks } = useMemo(() => {
+    const active = tasks.filter((t) => t.status !== 'completed');
+    const dueToday = [];
+    const overdue = [];
+
+    active.forEach((t) => {
+      if (t.due_date) {
+        if (t.due_date === todayStr) dueToday.push(t);
+        else if (t.due_date < todayStr) overdue.push(t);
+      } else if (t.due_at) {
+        const dt = new Date(t.due_at);
+        const dtStr = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        if (dtStr === todayStr) dueToday.push(t);
+        else if (dtStr < todayStr) overdue.push(t);
+      }
+    });
+
+    return { todayTasks: dueToday, overdueTasks: overdue };
+  }, [tasks, todayStr]);
+
+  const activeList = useMemo(
+    () => lists.find((l) => l.id === selectedListId) || null,
+    [lists, selectedListId]
+  );
+
+  const selectedTask = useMemo(
+    () => tasks.find((t) => t.id === selectedTaskId) || null,
+    [tasks, selectedTaskId]
+  );
+
+  const listMap = useMemo(() => {
+    const map = {};
+    lists.forEach((l) => {
+      map[l.id] = l;
+    });
+    return map;
+  }, [lists]);
+
+  const activeStore = useMemo(
+    () => stores.find((s) => s.id === selectedStoreId) || stores[0] || null,
+    [stores, selectedStoreId]
+  );
+
+  const activeRun = useMemo(
+    () => runs.find((r) => r.id === activeRunId) || null,
+    [runs, activeRunId]
+  );
+
+  // ==========================================================================
+  // 5. RENDER
+  // ==========================================================================
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/_design" element={<DesignKitDemo />} />
-          <Route path="/" element={<BlankDemo />} />
-        </Routes>
-      </BrowserRouter>
-    </ThemeProvider>
+    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex flex-col md:flex-row font-sans antialiased selection:bg-[#E05A47]/20">
+      {/* ==================================================================== */}
+      {/* DESKTOP SIDEBAR NAVIGATION                                           */}
+      {/* ==================================================================== */}
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#F3F1EC] border-r border-[#E6E2D8] px-4 py-6 z-20">
+        {/* Brand Header */}
+        <div className="flex items-center justify-between px-2 mb-7">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl bg-[#E05A47] flex items-center justify-center text-white shadow-sm">
+              <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+            </div>
+            <span className="text-lg font-bold tracking-tight text-[#1C1B1A]">Loop</span>
+          </div>
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E6E2D8]/80 text-[#5C5954]">
+            Phase 1
+          </span>
+        </div>
+
+        {/* Primary Destinations */}
+        <nav aria-label="Main navigation" className="space-y-1">
+          <button
+            onClick={() => {
+              setActiveDestination('today');
+              setSelectedListId(null);
+            }}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+              activeDestination === 'today'
+                ? 'bg-white text-[#1C1B1A] shadow-xs'
+                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <Sun className={`w-4 h-4 ${activeDestination === 'today' ? 'text-[#E05A47]' : ''}`} />
+              Today
+            </span>
+            {todayTasks.length + overdueTasks.length > 0 && (
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E05A47]/12 text-[#E05A47]">
+                {todayTasks.length + overdueTasks.length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveDestination('lists');
+              setSelectedListId(null);
+            }}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+              activeDestination === 'lists'
+                ? 'bg-white text-[#1C1B1A] shadow-xs'
+                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <Layers className={`w-4 h-4 ${activeDestination === 'lists' ? 'text-[#E05A47]' : ''}`} />
+              My Lists
+            </span>
+            <span className="text-xs text-[#7A766F]">{lists.length}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveDestination('store-ops');
+              setSelectedListId(null);
+            }}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+              activeDestination === 'store-ops' || activeDestination === 'run-detail'
+                ? 'bg-white text-[#1C1B1A] shadow-xs'
+                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <Store
+                className={`w-4 h-4 ${
+                  activeDestination === 'store-ops' || activeDestination === 'run-detail'
+                    ? 'text-[#E05A47]'
+                    : ''
+                }`}
+              />
+              Store Ops
+            </span>
+            {runs.filter((r) => r.status === 'in_progress').length > 0 && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3B6E9C]/12 text-[#3B6E9C]">
+                {runs.filter((r) => r.status === 'in_progress').length} active
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => {
+              setActiveDestination('templates');
+              setSelectedListId(null);
+            }}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+              activeDestination === 'templates'
+                ? 'bg-white text-[#1C1B1A] shadow-xs'
+                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <Sparkles
+                className={`w-4 h-4 ${activeDestination === 'templates' ? 'text-[#E05A47]' : ''}`}
+              />
+              Templates
+            </span>
+            <span className="text-xs text-[#7A766F]">{operationalTemplates.length}</span>
+          </button>
+        </nav>
+
+        {/* Quick Pinned Lists Section */}
+        <div className="mt-8 flex-1 overflow-y-auto">
+          <div className="flex items-center justify-between px-3 mb-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+              Lists
+            </span>
+            <button
+              onClick={() => setIsCreateListOpen(true)}
+              aria-label="Create new list"
+              className="p-1 rounded-lg text-[#5C5954] hover:bg-white hover:text-[#1C1B1A] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47]"
+            >
+              <Plus className="w-4 h-4" />
+            </button>
+          </div>
+
+          {lists.length === 0 ? (
+            <p className="px-3 py-2 text-xs text-[#7A766F]">No lists yet. Create one to start.</p>
+          ) : (
+            <div className="space-y-1">
+              {lists.map((list) => {
+                const colorObj = LIST_COLORS.find((c) => c.id === list.color) || LIST_COLORS[0];
+                const IconComp = LIST_ICONS[list.icon] || Layers;
+                const isSelected =
+                  activeDestination === 'list-detail' && selectedListId === list.id;
+                const activeCount = tasks.filter(
+                  (t) => t.list_id === list.id && t.status !== 'completed'
+                ).length;
+
+                return (
+                  <button
+                    key={list.id}
+                    onClick={() => {
+                      setSelectedListId(list.id);
+                      setActiveDestination('list-detail');
+                      setShowCompletedTasks(false);
+                    }}
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+                      isSelected
+                        ? 'bg-white text-[#1C1B1A] font-medium shadow-xs'
+                        : 'text-[#4A4742] hover:bg-white/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 truncate">
+                      <span
+                        className={`w-6 h-6 rounded-lg flex items-center justify-center shrink-0 ${colorObj.bg} ${colorObj.text}`}
+                      >
+                        <IconComp className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="truncate">{list.title}</span>
+                    </span>
+                    {activeCount > 0 && (
+                      <span className="text-xs text-[#7A766F] ml-2">{activeCount}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Footer Persistence Indicator & Demo Loader */}
+        <div className="pt-4 border-t border-[#E6E2D8] space-y-2">
+          {lists.length === 0 && (
+            <button
+              onClick={handleLoadDemoData}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-white border border-[#E6E2D8] text-[#4A4742] hover:border-[#D0CBC0] transition-colors"
+            >
+              <Database className="w-3.5 h-3.5 text-[#E05A47]" />
+              Load sample lists
+            </button>
+          )}
+          <div className="px-2 flex items-center gap-2 text-[11px] text-[#7A766F]">
+            <span
+              className={`w-2 h-2 rounded-full ${
+                isLocalMode ? 'bg-amber-500' : 'bg-emerald-600'
+              }`}
+            />
+            <span>{isLocalMode ? 'Local Session Mode' : 'Cloud Synced'}</span>
+          </div>
+        </div>
+      </aside>
+
+      {/* ==================================================================== */}
+      {/* MAIN CONTENT AREA                                                    */}
+      {/* ==================================================================== */}
+      <main className="flex-1 md:pl-64 pb-24 md:pb-12">
+        {/* Local Mode Notice Banner */}
+        {isLocalMode && (
+          <div className="bg-amber-50 border-b border-amber-200/80 px-4 py-2 text-xs text-amber-900 flex items-center justify-between gap-2">
+            <span>
+              <strong>Local Demo Mode:</strong> Backend credentials are not configured in this
+              environment. Changes are kept in memory for this session.
+            </span>
+          </div>
+        )}
+
+        {/* Sync Error Banner */}
+        {syncError && (
+          <div className="bg-red-50 border-b border-red-200 px-4 py-3 text-sm text-red-800 flex items-center justify-between">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {syncError}
+            </span>
+          </div>
+        )}
+
+        <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10">
+          {loadingData ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-8 w-40 bg-[#EAE6DD] rounded-xl" />
+              <div className="h-4 w-64 bg-[#EAE6DD] rounded-lg" />
+              <div className="h-24 bg-white rounded-2xl border border-[#E6E2D8]" />
+              <div className="h-24 bg-white rounded-2xl border border-[#E6E2D8]" />
+            </div>
+          ) : (
+            <>
+              {activeDestination === 'today' && (
+                <TodayView
+                  todayTasks={todayTasks}
+                  overdueTasks={overdueTasks}
+                  lists={lists}
+                  listMap={listMap}
+                  onToggleTask={handleToggleTaskStatus}
+                  onOpenTask={(t) => setSelectedTaskId(t.id)}
+                  onDeleteTask={handleDeleteTask}
+                  onAddTasks={handleAddTasks}
+                  onOpenCreateList={() => setIsCreateListOpen(true)}
+                  onLoadDemoData={handleLoadDemoData}
+                  onNavigateList={(listId) => {
+                    setSelectedListId(listId);
+                    setActiveDestination('list-detail');
+                  }}
+                />
+              )}
+
+              {activeDestination === 'lists' && (
+                <MyListsView
+                  lists={lists}
+                  tasks={tasks}
+                  onSelectList={(listId) => {
+                    setSelectedListId(listId);
+                    setActiveDestination('list-detail');
+                    setShowCompletedTasks(false);
+                  }}
+                  onOpenCreateList={() => setIsCreateListOpen(true)}
+                  onLoadDemoData={handleLoadDemoData}
+                />
+              )}
+
+              {activeDestination === 'list-detail' && activeList && (
+                <ListDetailView
+                  list={activeList}
+                  tasks={tasks.filter((t) => t.list_id === activeList.id)}
+                  showCompleted={showCompletedTasks}
+                  onToggleShowCompleted={() => setShowCompletedTasks((v) => !v)}
+                  isCelebrating={celebratingListId === activeList.id}
+                  onBack={() => {
+                    setSelectedListId(null);
+                    setActiveDestination('lists');
+                  }}
+                  onUpdateList={(updates) => handleUpdateList(activeList.id, updates)}
+                  onDeleteList={() => handleDeleteList(activeList.id)}
+                  onAddTasks={(titles) => handleAddTasks(activeList.id, titles)}
+                  onToggleTask={handleToggleTaskStatus}
+                  onOpenTask={(t) => setSelectedTaskId(t.id)}
+                  onDeleteTask={handleDeleteTask}
+                  onToast={showToast}
+                />
+              )}
+
+              {activeDestination === 'list-detail' && !activeList && (
+                <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center">
+                  <p className="text-[#5C5954] mb-4">This list could not be found.</p>
+                  <button
+                    onClick={() => setActiveDestination('lists')}
+                    className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-sm font-medium"
+                  >
+                    Back to My Lists
+                  </button>
+                </div>
+              )}
+
+              {activeDestination === 'templates' && (
+                <TemplatesPlaceholderView
+                  operationalTemplates={operationalTemplates}
+                  stores={stores}
+                  onStartRun={(type) => {
+                    if (stores.length === 0) {
+                      setActiveDestination('store-ops');
+                      showToast('Add or load a store first to start an operational checklist.');
+                    } else {
+                      setStartRunModalType(type);
+                    }
+                  }}
+                  onOpenCreateList={() => setIsCreateListOpen(true)}
+                  onLoadDemoData={handleLoadDemoData}
+                  hasLists={lists.length > 0}
+                />
+              )}
+
+              {activeDestination === 'store-ops' && (
+                <StoreOpsHomeView
+                  stores={stores}
+                  activeStore={activeStore}
+                  onSelectStore={setSelectedStoreId}
+                  runs={runs}
+                  issues={issues}
+                  activeRole={activeOpsRole}
+                  onChangeRole={setActiveOpsRole}
+                  onStartRun={(type) => setStartRunModalType(type)}
+                  onOpenRun={(runId) => {
+                    setActiveRunId(runId);
+                    setActiveDestination('run-detail');
+                  }}
+                  onLoadStoreDemo={handleLoadStoreDemo}
+                  onCreateStore={handleCreateStore}
+                  onAcknowledgeIssue={handleAcknowledgeIssue}
+                  onAssignIssue={handleAssignIssue}
+                  onAddIssueUpdate={handleAddIssueUpdate}
+                  onResolveIssue={handleResolveIssue}
+                  onReopenIssue={handleReopenIssue}
+                  onCreateManualIssue={handleCreateManualStoreIssue}
+                />
+              )}
+
+              {activeDestination === 'run-detail' && activeRun && (
+                <ChecklistRunDetailView
+                  run={activeRun}
+                  allStoreRuns={runs.filter((r) => r.store_id === activeRun.store_id)}
+                  storeIssues={issues.filter((i) => i.store_id === activeRun.store_id)}
+                  activeRole={activeOpsRole}
+                  onChangeRole={setActiveOpsRole}
+                  onBack={() => {
+                    setActiveRunId(null);
+                    setActiveDestination('store-ops');
+                  }}
+                  onOpenRun={(targetRunId) => setActiveRunId(targetRunId)}
+                  onUpdateResponse={(itemId, patch) =>
+                    handleUpdateRunResponse(activeRun.id, itemId, patch)
+                  }
+                  onAcknowledgeIssue={handleAcknowledgeIssue}
+                  onAssignIssue={handleAssignIssue}
+                  onAddIssueUpdate={handleAddIssueUpdate}
+                  onResolveIssue={handleResolveIssue}
+                  onReopenIssue={handleReopenIssue}
+                  onSubmitRun={() => handleSubmitChecklistRun(activeRun.id)}
+                  onReopenRun={(reason) => handleReopenChecklistRun(activeRun.id, reason)}
+                />
+              )}
+
+              {activeDestination === 'run-detail' && !activeRun && (
+                <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center">
+                  <p className="text-[#5C5954] mb-4">This checklist run could not be found.</p>
+                  <button
+                    onClick={() => setActiveDestination('store-ops')}
+                    className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-sm font-medium"
+                  >
+                    Back to Store Ops
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </main>
+
+      {/* ==================================================================== */}
+      {/* MOBILE BOTTOM NAVIGATION                                             */}
+      {/* ==================================================================== */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-[#E6E2D8] px-1 py-1.5 flex items-center justify-around z-30"
+      >
+        <button
+          onClick={() => {
+            setActiveDestination('today');
+            setSelectedListId(null);
+          }}
+          className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
+            activeDestination === 'today' ? 'text-[#E05A47]' : 'text-[#5C5954]'
+          }`}
+        >
+          <Sun className="w-5 h-5 mb-0.5" />
+          <span>Today</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveDestination('lists');
+            setSelectedListId(null);
+          }}
+          className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
+            activeDestination === 'lists' || activeDestination === 'list-detail'
+              ? 'text-[#E05A47]'
+              : 'text-[#5C5954]'
+          }`}
+        >
+          <Layers className="w-5 h-5 mb-0.5" />
+          <span>Lists</span>
+        </button>
+
+        <button
+          onClick={() => setIsCreateListOpen(true)}
+          aria-label="New List"
+          className="flex items-center justify-center w-10 h-10 rounded-2xl bg-[#E05A47] text-white shadow-sm active:scale-95 transition-transform"
+        >
+          <Plus className="w-5 h-5" />
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveDestination('store-ops');
+            setSelectedListId(null);
+          }}
+          className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
+            activeDestination === 'store-ops' || activeDestination === 'run-detail'
+              ? 'text-[#E05A47]'
+              : 'text-[#5C5954]'
+          }`}
+        >
+          <Store className="w-5 h-5 mb-0.5" />
+          <span>Store Ops</span>
+        </button>
+
+        <button
+          onClick={() => {
+            setActiveDestination('templates');
+            setSelectedListId(null);
+          }}
+          className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
+            activeDestination === 'templates' ? 'text-[#E05A47]' : 'text-[#5C5954]'
+          }`}
+        >
+          <Sparkles className="w-5 h-5 mb-0.5" />
+          <span>Templates</span>
+        </button>
+      </nav>
+
+      {/* ==================================================================== */}
+      {/* START / RESUME STORE RUN MODAL                                       */}
+      {/* ==================================================================== */}
+      {startRunModalType && (
+        <StartChecklistRunModal
+          type={startRunModalType}
+          stores={stores}
+          initialStoreId={activeStore?.id || stores[0]?.id}
+          existingRuns={runs}
+          unresolvedIssues={issues.filter((i) => i.status !== 'resolved')}
+          onClose={() => setStartRunModalType(null)}
+          onStart={handleStartChecklistRun}
+          onResume={(runId) => {
+            setStartRunModalType(null);
+            setActiveRunId(runId);
+            setActiveDestination('run-detail');
+          }}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* CREATE LIST MODAL                                                    */}
+      {/* ==================================================================== */}
+      {isCreateListOpen && (
+        <CreateListModal
+          onClose={() => setIsCreateListOpen(false)}
+          onCreate={handleCreateList}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* TASK DETAIL SLIDE-OVER PANEL                                         */}
+      {/* ==================================================================== */}
+      {selectedTask && (
+        <TaskDetailDrawer
+          task={selectedTask}
+          list={listMap[selectedTask.list_id]}
+          onClose={() => setSelectedTaskId(null)}
+          onUpdate={(updates) => handleUpdateTask(selectedTask.id, updates)}
+          onToggleComplete={() => handleToggleTaskStatus(selectedTask)}
+          onDelete={() => handleDeleteTask(selectedTask)}
+        />
+      )}
+
+      {/* ==================================================================== */}
+      {/* TOAST FEEDBACK & UNDO BAR                                            */}
+      {/* ==================================================================== */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:min-w-[320px] max-w-md z-50 bg-[#1C1B1A] text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3"
+        >
+          <span className="text-sm font-medium leading-snug">{toast.message}</span>
+          <div className="flex items-center gap-2 shrink-0">
+            {toast.onUndo && (
+              <button
+                onClick={() => {
+                  const fn = toast.onUndo;
+                  setToast(null);
+                  fn();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold text-white transition-colors"
+              >
+                <Undo2 className="w-3.5 h-3.5" />
+                Undo
+              </button>
+            )}
+            {toast.onRetry && (
+              <button
+                onClick={() => {
+                  const fn = toast.onRetry;
+                  setToast(null);
+                  fn();
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E05A47] hover:bg-[#c94b39] text-xs font-semibold text-white transition-colors"
+              >
+                Retry
+              </button>
+            )}
+            <button
+              onClick={() => setToast(null)}
+              aria-label="Dismiss notification"
+              className="p-1 text-white/60 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 4: TEMPLATES DESTINATION (Store Operations + Personal Roadmap)
+// ============================================================================
+function TemplatesPlaceholderView({
+  operationalTemplates,
+  onStartRun,
+  onOpenCreateList,
+  onLoadDemoData,
+  hasLists,
+}) {
+  const [previewTpl, setPreviewTpl] = useState(null);
+
+  const starterPreviews = [
+    { title: 'Daily personal checklist', count: 6, category: 'Personal · Phase 3' },
+    { title: 'Grocery shopping', count: 12, category: 'Personal · Phase 3' },
+    { title: 'Weekly home reset', count: 8, category: 'Personal · Phase 3' },
+    { title: 'Weekend trip', count: 10, category: 'Personal · Phase 3' },
+    { title: 'Moving preparation', count: 14, category: 'Personal · Phase 3' },
+    { title: 'Side-project launch', count: 11, category: 'Projects · Phase 3' },
+  ];
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">Templates</h1>
+        <p className="text-sm text-[#5C5954] mt-1">
+          Start an independent store checklist run from an operational template, or organize
+          personal routines.
+        </p>
+      </header>
+
+      {/* Store Operations Templates (Active in Phase 1) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+            Store Operations
+          </h2>
+          <span className="text-xs text-[#7A766F]">Creates an isolated run snapshot</span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {operationalTemplates.map((tpl) => {
+            const totalItems = tpl.sections.reduce((acc, s) => acc + s.items.length, 0);
+            const blockingCount = tpl.sections.reduce(
+              (acc, s) => acc + s.items.filter((i) => i.blocking).length,
+              0
+            );
+            return (
+              <div
+                key={tpl.id}
+                className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs"
+              >
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+                      {tpl.type === 'opening' ? 'Opening Check-in' : 'Closing Wrap-up'}
+                    </span>
+                    <span className="text-[11px] text-[#7A766F]">v{tpl.version}</span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#1C1B1A]">{tpl.title}</h3>
+                  <p className="text-xs text-[#5C5954] leading-relaxed">{tpl.description}</p>
+                  <p className="text-[11px] text-[#7A766F] pt-1">
+                    {tpl.sections.length} sections · {totalItems} checks · {blockingCount} blocking
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    onClick={() => setPreviewTpl(tpl)}
+                    className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    onClick={() => onStartRun(tpl.type)}
+                    className="flex-1 px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+                  >
+                    {tpl.type === 'opening' ? 'Start opening' : 'Start closing'}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Personal Life Templates (Scheduled for Phase 3) */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+            Personal Life & Projects
+          </h2>
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F3F1EC] text-[#5C5954]">
+            Custom copies in Phase 3
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 opacity-85">
+          {starterPreviews.map((tpl) => (
+            <div
+              key={tpl.title}
+              className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex items-center justify-between"
+            >
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                  {tpl.category}
+                </span>
+                <h3 className="text-sm font-semibold text-[#1C1B1A] mt-0.5">{tpl.title}</h3>
+                <p className="text-xs text-[#7A766F] mt-0.5">{tpl.count} starter tasks</p>
+              </div>
+              <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#F3F1EC] text-[#7A766F]">
+                Phase 3
+              </span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-[#5C5954]">
+          Need a personal checklist right away? Create a custom list or load sample data.
+        </p>
+        <div className="flex items-center gap-2.5">
+          {!hasLists && (
+            <button
+              onClick={onLoadDemoData}
+              className="px-3.5 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+            >
+              Load sample lists
+            </button>
+          )}
+          <button
+            onClick={onOpenCreateList}
+            className="px-3.5 py-2 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-xs font-semibold text-white"
+          >
+            Create personal list
+          </button>
+        </div>
+      </div>
+
+      {/* Operational Template Preview Modal */}
+      {previewTpl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setPreviewTpl(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white w-full max-w-lg max-h-[85vh] rounded-3xl border border-[#E6E2D8] shadow-xl flex flex-col overflow-hidden"
+          >
+            <div className="p-5 border-b border-[#E6E2D8] flex items-center justify-between">
+              <div>
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+                  Template Preview · v{previewTpl.version}
+                </span>
+                <h3 className="text-lg font-bold text-[#1C1B1A]">{previewTpl.title}</h3>
+              </div>
+              <button
+                onClick={() => setPreviewTpl(null)}
+                aria-label="Close preview"
+                className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4">
+              {previewTpl.sections.map((sec) => (
+                <div key={sec.id} className="space-y-2">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#5C5954]">
+                    {sec.title}
+                  </h4>
+                  <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] divide-y divide-[#EAE6DD]">
+                    {sec.items.map((item) => (
+                      <div key={item.id} className="p-3 space-y-1">
+                        <p className="text-xs font-medium text-[#1C1B1A]">{item.title}</p>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium">
+                          <span className="px-1.5 py-0.5 rounded bg-white border border-[#E6E2D8] text-[#5C5954]">
+                            {item.response_type === 'yes_no'
+                              ? 'Yes / No'
+                              : item.response_type === 'number'
+                              ? 'Number'
+                              : item.response_type === 'text'
+                              ? 'Short note'
+                              : 'Checkbox'}
+                          </span>
+                          {item.required && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/80">
+                              Required
+                            </span>
+                          )}
+                          {item.blocking && (
+                            <span className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 border border-red-200/80">
+                              Blocking
+                            </span>
+                          )}
+                          {item.allow_na && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954]">
+                              N/A allowed
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-4 border-t border-[#E6E2D8] bg-[#FAF9F6] flex items-center justify-end gap-2">
+              <button
+                onClick={() => setPreviewTpl(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#5C5954] hover:bg-[#E6E2D8]"
+              >
+                Close
+              </button>
+              <button
+                onClick={() => {
+                  const type = previewTpl.type;
+                  setPreviewTpl(null);
+                  onStartRun(type);
+                }}
+                className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-xs font-semibold hover:bg-[#c94b39]"
+              >
+                {previewTpl.type === 'opening' ? 'Start opening' : 'Start closing'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 5: STORE OPERATIONS HOME SCREEN
+// ============================================================================
+function StoreOpsHomeView({
+  stores,
+  activeStore,
+  onSelectStore,
+  runs,
+  issues,
+  activeRole,
+  onChangeRole,
+  onStartRun,
+  onOpenRun,
+  onLoadStoreDemo,
+  onCreateStore,
+  onAcknowledgeIssue,
+  onAssignIssue,
+  onAddIssueUpdate,
+  onResolveIssue,
+  onReopenIssue,
+  onCreateManualIssue,
+}) {
+  const [showAddStore, setShowAddStore] = useState(false);
+  const [newStoreName, setNewStoreName] = useState('');
+  const [newStoreCode, setNewStoreCode] = useState('');
+  const [newStoreTz, setNewStoreTz] = useState('America/New_York');
+  const [showNewIssueForm, setShowNewIssueForm] = useState(false);
+  const [manualIssueTitle, setManualIssueTitle] = useState('');
+  const [manualIssueDetails, setManualIssueDetails] = useState('');
+  const [manualIssueWorkaround, setManualIssueWorkaround] = useState('');
+  const [manualIssueOwner, setManualIssueOwner] = useState('');
+  const [manualIssueBlocking, setManualIssueBlocking] = useState(false);
+  const [manualIssueHandoff, setManualIssueHandoff] = useState(true);
+  const [showResolvedIssues, setShowResolvedIssues] = useState(false);
+
+  const storeOpDate = activeStore
+    ? getOperationalDateInTimezone(activeStore.timezone)
+    : getTodayLocalYYYYMMDD();
+
+  const storeRuns = useMemo(() => {
+    if (!activeStore) return [];
+    return runs.filter((r) => r.store_id === activeStore.id);
+  }, [runs, activeStore]);
+
+  const openStoreIssues = useMemo(() => {
+    if (!activeStore) return [];
+    return issues.filter((i) => i.store_id === activeStore.id && i.status !== 'resolved');
+  }, [issues, activeStore]);
+
+  const resolvedStoreIssues = useMemo(() => {
+    if (!activeStore) return [];
+    return issues.filter((i) => i.store_id === activeStore.id && i.status === 'resolved');
+  }, [issues, activeStore]);
+
+  const todayOpeningRun = storeRuns.find(
+    (r) => r.type === 'opening' && r.operational_date === storeOpDate
+  );
+  const todayClosingRun = storeRuns.find(
+    (r) => r.type === 'closing' && r.operational_date === storeOpDate
+  );
+
+  const handleAddStoreSubmit = (e) => {
+    e.preventDefault();
+    if (!newStoreName.trim()) return;
+    onCreateStore({ name: newStoreName, code: newStoreCode, timezone: newStoreTz });
+    setNewStoreName('');
+    setNewStoreCode('');
+    setShowAddStore(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header & Role Simulation Switcher */}
+      <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">
+              Store Operations
+            </h1>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3B6E9C]/12 text-[#3B6E9C]">
+              Phase 1
+            </span>
+          </div>
+          <p className="text-sm text-[#5C5954] mt-1">
+            Structured opening check-ins, closing wrap-ups, and shift readiness.
+          </p>
+        </div>
+
+        {/* Role switcher so Manager waivers & reopens can be verified directly */}
+        <div className="inline-flex items-center gap-1.5 bg-[#F3F1EC] p-1 rounded-xl border border-[#E6E2D8] self-start">
+          <span className="text-[11px] font-medium text-[#7A766F] pl-2 pr-1">Role:</span>
+          <button
+            type="button"
+            onClick={() => onChangeRole('manager')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              activeRole === 'manager'
+                ? 'bg-white text-[#1C1B1A] shadow-2xs'
+                : 'text-[#5C5954] hover:text-[#1C1B1A]'
+            }`}
+          >
+            Manager
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeRole('team_member')}
+            className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
+              activeRole === 'team_member'
+                ? 'bg-white text-[#1C1B1A] shadow-2xs'
+                : 'text-[#5C5954] hover:text-[#1C1B1A]'
+            }`}
+          >
+            Team Member
+          </button>
+        </div>
+      </header>
+
+      {/* Empty Store Onboarding State */}
+      {stores.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#3B6E9C]/10 text-[#3B6E9C] flex items-center justify-center mx-auto">
+            <Building2 className="w-6 h-6" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1.5">
+            <h2 className="text-base font-semibold text-[#1C1B1A]">Set up a store location</h2>
+            <p className="text-sm text-[#5C5954]">
+              Store operations are separate from your personal lists. Load the isolated demo store
+              workspace or create a store to start an opening or closing run.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              onClick={onLoadStoreDemo}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-medium transition-colors"
+            >
+              <Database className="w-4 h-4" />
+              Load demo store workspace
+            </button>
+            <button
+              onClick={() => setShowAddStore(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-sm font-medium transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              Add store location
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Store Selector & Operational Date Bar */}
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-[#3B6E9C]/10 text-[#3B6E9C] flex items-center justify-center shrink-0">
+                <Store className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  {stores.length > 1 ? (
+                    <select
+                      aria-label="Select active store"
+                      value={activeStore?.id || ''}
+                      onChange={(e) => onSelectStore(e.target.value)}
+                      className="text-base font-bold text-[#1C1B1A] bg-[#FAF9F6] px-2.5 py-1 rounded-lg border border-[#E6E2D8] focus:border-[#E05A47] focus:outline-none"
+                    >
+                      {stores.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.code})
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <h2 className="text-base font-bold text-[#1C1B1A]">{activeStore?.name}</h2>
+                  )}
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954]">
+                    {activeStore?.timezone}
+                  </span>
+                </div>
+                <p className="text-xs text-[#5C5954] mt-0.5">
+                  Operational Date: <strong>{formatOperationalDateDisplay(storeOpDate)}</strong> (
+                  {storeOpDate})
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setShowAddStore((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] self-start sm:self-auto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Add location
+            </button>
+          </div>
+
+          {/* Primary Action Cards: Today's Opening & Closing */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* OPENING CARD */}
+            <OperationalStatusCard
+              title="Store Opening"
+              subtitle="Arrival walkthrough, equipment check, and readiness sign-off"
+              type="opening"
+              run={todayOpeningRun}
+              storeIssues={openStoreIssues}
+              handoffCount={openStoreIssues.filter((i) => i.flagged_for_next_opening).length}
+              onStart={() => onStartRun('opening')}
+              onOpenRun={onOpenRun}
+            />
+
+            {/* CLOSING CARD */}
+            <OperationalStatusCard
+              title="Store Closing"
+              subtitle="Floor reset, POS end-of-day close, and next-shift handoff"
+              type="closing"
+              run={todayClosingRun}
+              storeIssues={openStoreIssues}
+              handoffCount={0}
+              onStart={() => onStartRun('closing')}
+              onOpenRun={onOpenRun}
+            />
+          </div>
+
+          {/* Manager / Shift Attention Summary Bar */}
+          {openStoreIssues.length > 0 && (
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-red-700">
+                  Blocking Opening
+                </span>
+                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                  {openStoreIssues.filter((i) => i.blocking).length}
+                </p>
+              </div>
+              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
+                  Awaiting Ack
+                </span>
+                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                  {openStoreIssues.filter((i) => !i.acknowledged_by).length}
+                </p>
+              </div>
+              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5 col-span-2 sm:col-span-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5C5954]">
+                  Unowned Issues
+                </span>
+                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                  {openStoreIssues.filter((i) => !(i.owner_name || i.assignee_name)).length}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Open Issues & Cross-Shift Handoff Notes */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+                  From Previous Shift & Open Issues ({openStoreIssues.length})
+                </h2>
+                {openStoreIssues.some((i) => !i.acknowledged_by) && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
+                    {openStoreIssues.filter((i) => !i.acknowledged_by).length} awaiting acknowledgment
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowNewIssueForm((v) => !v)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#E05A47] hover:underline"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Report problem
+              </button>
+            </div>
+
+            {showNewIssueForm && activeStore && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!manualIssueTitle.trim()) return;
+                  onCreateManualIssue({
+                    storeId: activeStore.id,
+                    title: manualIssueTitle,
+                    details: manualIssueDetails,
+                    workaround: manualIssueWorkaround,
+                    ownerName: manualIssueOwner,
+                    blocking: manualIssueBlocking,
+                    flaggedForOpening: manualIssueHandoff,
+                  });
+                  setManualIssueTitle('');
+                  setManualIssueDetails('');
+                  setManualIssueWorkaround('');
+                  setManualIssueOwner('');
+                  setManualIssueBlocking(false);
+                  setManualIssueHandoff(true);
+                  setShowNewIssueForm(false);
+                }}
+                className="bg-white rounded-2xl border border-[#E6E2D8] p-4 space-y-3 shadow-2xs"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    value={manualIssueTitle}
+                    onChange={(e) => setManualIssueTitle(e.target.value)}
+                    placeholder="Short issue title (e.g., Receipt printer disconnects)..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={manualIssueOwner}
+                    onChange={(e) => setManualIssueOwner(e.target.value)}
+                    placeholder="Follow-up owner (e.g., Alex Rivera)..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    value={manualIssueDetails}
+                    onChange={(e) => setManualIssueDetails(e.target.value)}
+                    placeholder="What happened? (optional details)"
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={manualIssueWorkaround}
+                    onChange={(e) => setManualIssueWorkaround(e.target.value)}
+                    placeholder="Temporary workaround (e.g., Use register 2)..."
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-[#5C5954]">
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={manualIssueHandoff}
+                        onChange={(e) => setManualIssueHandoff(e.target.checked)}
+                        className="rounded border-[#CFC9BC] text-[#E05A47]"
+                      />
+                      <span>Carry into next opening</span>
+                    </label>
+                    <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={manualIssueBlocking}
+                        onChange={(e) => setManualIssueBlocking(e.target.checked)}
+                        className="rounded border-[#CFC9BC] text-red-600"
+                      />
+                      <span>Blocks next opening</span>
+                    </label>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowNewIssueForm(false)}
+                      className="px-3 py-1.5 text-xs text-[#5C5954]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="px-3.5 py-1.5 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold"
+                    >
+                      Save issue
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {openStoreIssues.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 text-center text-xs text-[#7A766F]">
+                No unresolved store issues or pending shift handoffs for {activeStore?.name}.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {openStoreIssues.map((issue) => (
+                  <StoreIssueCard
+                    key={issue.id}
+                    issue={issue}
+                    allRuns={storeRuns}
+                    onOpenRun={onOpenRun}
+                    onAcknowledge={() => onAcknowledgeIssue(issue.id)}
+                    onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
+                    onAddUpdate={(text) => onAddIssueUpdate(issue.id, text)}
+                    onResolve={(note) => onResolveIssue(issue.id, note)}
+                    onReopen={(reason) => onReopenIssue(issue.id, reason)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Recently Resolved Store Issues (Preserves Connected History & Reopen capability) */}
+            {resolvedStoreIssues.length > 0 && (
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowResolvedIssues((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5954] hover:text-[#1C1B1A]"
+                >
+                  {showResolvedIssues ? (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  )}
+                  <span>Recently Resolved Issues ({resolvedStoreIssues.length})</span>
+                </button>
+                {showResolvedIssues && (
+                  <div className="space-y-2.5 mt-2.5">
+                    {resolvedStoreIssues.map((issue) => (
+                      <StoreIssueCard
+                        key={issue.id}
+                        issue={issue}
+                        allRuns={storeRuns}
+                        onOpenRun={onOpenRun}
+                        onAcknowledge={() => onAcknowledgeIssue(issue.id)}
+                        onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
+                        onAddUpdate={(text) => onAddIssueUpdate(issue.id, text)}
+                        onResolve={(note) => onResolveIssue(issue.id, note)}
+                        onReopen={(reason) => onReopenIssue(issue.id, reason)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Recent & Active Checklist Runs for this Store */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+                Checklist Runs ({storeRuns.length})
+              </h2>
+            </div>
+
+            {storeRuns.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-[#E6E2D8] p-6 text-center text-sm text-[#7A766F]">
+                No runs started yet for {activeStore?.name}. Use{' '}
+                <strong>Start opening</strong> or <strong>Start closing</strong> above.
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F0EDE6] overflow-hidden">
+                {storeRuns.map((run) => {
+                  const evalResult = evaluateChecklistRun(run);
+                  const isSubmitted = run.status === 'submitted';
+                  const displayOutcome = isSubmitted && run.outcome ? run.outcome : null;
+
+                  return (
+                    <button
+                      key={run.id}
+                      onClick={() => onOpenRun(run.id)}
+                      className="w-full text-left px-4 py-3.5 hover:bg-[#FAF9F6] transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-[#1C1B1A]">
+                            {run.template_snapshot?.title ||
+                              (run.type === 'opening' ? 'Store Opening' : 'Store Closing')}
+                          </span>
+                          <span className="text-xs text-[#7A766F]">· {run.shift_label}</span>
+                        </div>
+                        <p className="text-xs text-[#5C5954]">
+                          {formatOperationalDateDisplay(run.operational_date)} · Started by{' '}
+                          {run.started_by_name}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <span className="text-xs font-medium text-[#5C5954]">
+                          {evalResult.answeredItems}/{evalResult.totalItems} answered
+                        </span>
+                        {isSubmitted && displayOutcome ? (
+                          <OutcomeBadge
+                            label={displayOutcome.label}
+                            tone={displayOutcome.tone}
+                          />
+                        ) : (
+                          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+                            In progress
+                          </span>
+                        )}
+                        <ChevronRight className="w-4 h-4 text-[#9A958C]" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {/* Inline Add Store Drawer/Card */}
+      {showAddStore && (
+        <form
+          onSubmit={handleAddStoreSubmit}
+          className="bg-white rounded-2xl border border-[#E6E2D8] p-5 space-y-4 shadow-sm"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#1C1B1A]">Add Store Location</h3>
+            <button
+              type="button"
+              onClick={() => setShowAddStore(false)}
+              className="text-xs text-[#7A766F] hover:text-[#1C1B1A]"
+            >
+              Cancel
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input
+              type="text"
+              required
+              value={newStoreName}
+              onChange={(e) => setNewStoreName(e.target.value)}
+              placeholder="Store name (e.g., Midtown)"
+              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newStoreCode}
+              onChange={(e) => setNewStoreCode(e.target.value)}
+              placeholder="Code (e.g., STR-03)"
+              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+            />
+            <select
+              value={newStoreTz}
+              onChange={(e) => setNewStoreTz(e.target.value)}
+              aria-label="Store timezone"
+              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+            >
+              <option value="America/New_York">Eastern (America/New_York)</option>
+              <option value="America/Chicago">Central (America/Chicago)</option>
+              <option value="America/Denver">Mountain (America/Denver)</option>
+              <option value="America/Los_Angeles">Pacific (America/Los_Angeles)</option>
+            </select>
+          </div>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-xs font-semibold hover:bg-[#c94b39]"
+            >
+              Create Store
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function OperationalStatusCard({
+  title,
+  subtitle,
+  type,
+  run,
+  storeIssues = [],
+  handoffCount = 0,
+  onStart,
+  onOpenRun,
+}) {
+  const evalResult = run ? evaluateChecklistRun(run, storeIssues) : null;
+  const isSubmitted = run?.status === 'submitted';
+
+  return (
+    <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+            Today’s {type === 'opening' ? 'Opening' : 'Closing'}
+          </span>
+          {!run ? (
+            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#F3F1EC] text-[#5C5954]">
+              Not started
+            </span>
+          ) : isSubmitted && run.outcome ? (
+            <OutcomeBadge label={run.outcome.label} tone={run.outcome.tone} />
+          ) : (
+            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200/80">
+              In progress · {evalResult.answeredItems}/{evalResult.totalItems}
+            </span>
+          )}
+        </div>
+
+        <h3 className="text-lg font-bold text-[#1C1B1A]">{title}</h3>
+        <p className="text-xs text-[#5C5954] leading-relaxed">{subtitle}</p>
+
+        {handoffCount > 0 && (
+          <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+            <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+            {handoffCount} handoff issue{handoffCount === 1 ? '' : 's'} carried from previous shift
+          </p>
+        )}
+
+        {run && evalResult && (
+          <div className="pt-1 space-y-1">
+            {evalResult.unresolvedBlocking.length > 0 && (
+              <p className="text-xs font-medium text-red-700 flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                {evalResult.unresolvedBlocking.length} blocking issue
+                {evalResult.unresolvedBlocking.length === 1 ? '' : 's'} flagged
+              </p>
+            )}
+            <p className="text-[11px] text-[#7A766F]">
+              {isSubmitted
+                ? `Submitted by ${run.submitted_by_name}`
+                : `Started by ${run.started_by_name}`}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-2 pt-1">
+        {run ? (
+          <>
+            <button
+              onClick={() => onOpenRun(run.id)}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-white text-xs font-semibold transition-colors"
+            >
+              {isSubmitted ? 'View submitted run' : 'Resume checklist'}
+            </button>
+            <button
+              onClick={onStart}
+              className="px-3 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#5C5954]"
+              title="Start an additional shift run"
+            >
+              New shift
+            </button>
+          </>
+        ) : (
+          <button
+            onClick={onStart}
+            className="w-full px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+          >
+            {type === 'opening' ? 'Start opening' : 'Start closing'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function OutcomeBadge({ label, tone }) {
+  const styles =
+    tone === 'positive'
+      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+      : tone === 'warning'
+      ? 'bg-amber-50 text-amber-800 border-amber-200'
+      : tone === 'danger'
+      ? 'bg-red-50 text-red-700 border-red-200'
+      : 'bg-[#F3F1EC] text-[#5C5954] border-[#E6E2D8]';
+
+  return (
+    <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${styles}`}>
+      {label}
+    </span>
+  );
+}
+
+// ============================================================================
+// COMPONENT: STORE ISSUE & SHIFT HANDOFF CARD (Continuity & Resolution History)
+// ============================================================================
+function StoreIssueCard({
+  issue,
+  allRuns = [],
+  onOpenRun,
+  onAcknowledge,
+  onAssign,
+  onAddUpdate,
+  onResolve,
+  onReopen,
+}) {
+  const [showUpdateInput, setShowUpdateInput] = useState(false);
+  const [updateText, setUpdateText] = useState('');
+  const [showAssignInput, setShowAssignInput] = useState(false);
+  const [assigneeDraft, setAssigneeDraft] = useState(
+    issue.owner_name || issue.assignee_name || ''
+  );
+  const [workaroundDraft, setWorkaroundDraft] = useState(issue.workaround || '');
+  const [showResolveInput, setShowResolveInput] = useState(false);
+  const [resolutionDraft, setResolutionDraft] = useState('');
+  const [showReopenInput, setShowReopenInput] = useState(false);
+  const [reopenDraft, setReopenDraft] = useState('');
+  const [showHistory, setShowHistory] = useState(false);
+
+  const isResolved = issue.status === 'resolved';
+  const isAcknowledged = Boolean(issue.acknowledged_by);
+  const ownerDisplay = issue.owner_name || issue.assignee_name || '';
+
+  const linkedRuns = useMemo(() => {
+    const ids = new Set([issue.source_run_id, ...(issue.linked_run_ids || [])].filter(Boolean));
+    return allRuns.filter((r) => ids.has(r.id));
+  }, [allRuns, issue.source_run_id, issue.linked_run_ids]);
+
+  return (
+    <div
+      className={`rounded-2xl border p-4 space-y-3 shadow-2xs transition-colors ${
+        isResolved
+          ? 'bg-[#FAF9F6] border-[#E6E2D8]'
+          : issue.blocking
+          ? 'bg-white border-red-200'
+          : 'bg-white border-[#E6E2D8]'
+      }`}
+    >
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
+        <div className="space-y-1.5">
+          {/* Separate Status Dimensions: Issue Status vs Blocking vs Handoff Acknowledgment */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            {isResolved ? (
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                <Check className="w-3 h-3" />
+                Resolved
+              </span>
+            ) : (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-50 text-amber-900 border border-amber-200">
+                {issue.status === 'in_progress' ? 'In Progress' : 'Open Issue'}
+              </span>
+            )}
+
+            {issue.blocking && !isResolved && (
+              <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-red-50 text-red-700 border border-red-200">
+                Blocks Opening
+              </span>
+            )}
+
+            {issue.flagged_for_next_opening && !isResolved && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F3F1EC] text-[#1C1B1A]">
+                <ArrowRightLeft className="w-3 h-3 text-[#E05A47]" />
+                From previous shift
+              </span>
+            )}
+
+            {!isResolved &&
+              (isAcknowledged ? (
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#3B6E9C]/10 text-[#3B6E9C]">
+                  <CheckCheck className="w-3 h-3" />
+                  Seen by {issue.acknowledged_by}
+                </span>
+              ) : (
+                <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100/80 text-amber-950">
+                  Needs acknowledgment
+                </span>
+              ))}
+          </div>
+
+          <h3 className="text-sm font-bold text-[#1C1B1A]">{issue.title}</h3>
+          {issue.description && issue.description !== issue.title && (
+            <p className="text-xs text-[#5C5954]">{issue.description}</p>
+          )}
+
+          {/* Workaround & Follow-up Owner */}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-0.5">
+            {issue.workaround && (
+              <span className="inline-flex items-center gap-1 font-medium text-[#3B6E9C] bg-[#3B6E9C]/8 px-2 py-0.5 rounded-md">
+                <strong>Workaround:</strong> {issue.workaround}
+              </span>
+            )}
+            <span className="text-[#5C5954]">
+              <strong>Owner:</strong>{' '}
+              {ownerDisplay ? (
+                <span className="text-[#1C1B1A] font-semibold">{ownerDisplay}</span>
+              ) : (
+                <span className="text-amber-800 font-medium">Unassigned</span>
+              )}
+            </span>
+          </div>
+
+          {isResolved && issue.resolution_note && (
+            <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl px-3 py-2 text-xs text-emerald-950">
+              <strong>Resolution ({issue.resolved_by}):</strong> {issue.resolution_note}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7A766F] pt-0.5">
+            <span>
+              Reported in <strong>{issue.source_run_label}</strong> by {issue.created_by_name}
+            </span>
+            {linkedRuns.length > 0 && onOpenRun && (
+              <div className="inline-flex flex-wrap items-center gap-1">
+                <span>· Connected runs:</span>
+                {linkedRuns.map((lr) => (
+                  <button
+                    key={lr.id}
+                    type="button"
+                    onClick={() => onOpenRun(lr.id)}
+                    className="underline font-medium text-[#3B6E9C] hover:text-[#1C1B1A]"
+                  >
+                    {lr.type === 'opening' ? 'Opening' : 'Closing'} ({lr.operational_date})
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          {!isResolved && !isAcknowledged && (
+            <button
+              type="button"
+              onClick={onAcknowledge}
+              title="Confirm you have seen this handoff. Does not mark the issue fixed."
+              className="px-2.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200/80 text-amber-950 text-xs font-semibold transition-colors"
+            >
+              Acknowledge
+            </button>
+          )}
+          {!isResolved && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setAssigneeDraft(ownerDisplay);
+                  setWorkaroundDraft(issue.workaround || '');
+                  setShowAssignInput((v) => !v);
+                }}
+                className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+              >
+                {ownerDisplay ? 'Edit owner / workaround' : 'Assign owner'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowUpdateInput((v) => !v)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+              >
+                Add update
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowResolveInput((v) => !v)}
+                className="px-2.5 py-1.5 rounded-xl bg-[#4D7C6F] hover:bg-[#3f675c] text-white text-xs font-semibold transition-colors"
+              >
+                Resolve
+              </button>
+            </>
+          )}
+          {isResolved && onReopen && (
+            <button
+              type="button"
+              onClick={() => setShowReopenInput((v) => !v)}
+              className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+            >
+              Reopen issue
+            </button>
+          )}
+          {((issue.updates && issue.updates.length > 0) ||
+            (issue.reopen_history && issue.reopen_history.length > 0)) && (
+            <button
+              type="button"
+              onClick={() => setShowHistory((v) => !v)}
+              className="px-2 py-1.5 rounded-xl text-xs font-medium text-[#5C5954] hover:bg-[#F3F1EC]"
+            >
+              {showHistory ? 'Hide history' : `History (${(issue.updates || []).length})`}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Shift Update & Reopen History */}
+      {showHistory && (
+        <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 space-y-1.5 text-xs">
+          <p className="font-semibold text-[#5C5954] text-[11px] uppercase tracking-wider">
+            Issue Continuity Log
+          </p>
+          {(issue.updates || []).map((upd) => (
+            <div key={upd.id} className="text-[#4A4742]">
+              <span className="font-semibold text-[#1C1B1A]">{upd.author_name}:</span> {upd.text}
+            </div>
+          ))}
+          {(issue.reopen_history || []).map((re, idx) => (
+            <div key={idx} className="text-amber-900">
+              <strong>Reopened by {re.reopened_by}:</strong> “{re.reason}”
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Inline Owner & Workaround Editor */}
+      {showAssignInput && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onAssign(assigneeDraft, workaroundDraft);
+            setShowAssignInput(false);
+          }}
+          className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 space-y-2"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                Follow-up Owner
+              </label>
+              <input
+                type="text"
+                value={assigneeDraft}
+                onChange={(e) => setAssigneeDraft(e.target.value)}
+                placeholder="e.g., Alex Rivera"
+                className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                Temporary Workaround
+              </label>
+              <input
+                type="text"
+                value={workaroundDraft}
+                onChange={(e) => setWorkaroundDraft(e.target.value)}
+                placeholder="e.g., Use register 2"
+                className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowAssignInput(false)}
+              className="px-2.5 py-1 text-xs text-[#5C5954]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-3 py-1 rounded-lg bg-[#1C1B1A] text-white text-xs font-semibold"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Inline Add Update Input */}
+      {showUpdateInput && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!updateText.trim()) return;
+            onAddUpdate(updateText);
+            setUpdateText('');
+            setShowUpdateInput(false);
+          }}
+          className="flex items-center gap-2 pt-1"
+        >
+          <input
+            type="text"
+            value={updateText}
+            onChange={(e) => setUpdateText(e.target.value)}
+            placeholder="Concise shift update (no passwords or sensitive codes)..."
+            className="flex-1 px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+          />
+          <button
+            type="submit"
+            disabled={!updateText.trim()}
+            className="px-3 py-1.5 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold disabled:opacity-40"
+          >
+            Post
+          </button>
+        </form>
+      )}
+
+      {/* Inline Resolution Note Form */}
+      {showResolveInput && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            onResolve(resolutionDraft || 'Repaired and verified working.');
+            setResolutionDraft('');
+            setShowResolveInput(false);
+          }}
+          className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-2"
+        >
+          <label className="block text-xs font-semibold text-emerald-950">
+            Record resolution note (preserves links to original and subsequent runs)
+          </label>
+          <input
+            type="text"
+            required
+            value={resolutionDraft}
+            onChange={(e) => setResolutionDraft(e.target.value)}
+            placeholder="e.g., Replaced frayed USB cable on Register 1 and printed test receipt..."
+            className="w-full px-3 py-1.5 rounded-lg bg-white border border-emerald-200 text-xs focus:outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowResolveInput(false)}
+              className="px-2.5 py-1 text-xs text-[#5C5954]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-3 py-1 rounded-lg bg-[#4D7C6F] text-white text-xs font-semibold"
+            >
+              Confirm resolution
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Inline Reopen Issue Form */}
+      {showReopenInput && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reopenDraft.trim()) return;
+            onReopen(reopenDraft);
+            setReopenDraft('');
+            setShowReopenInput(false);
+          }}
+          className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2"
+        >
+          <label className="block text-xs font-semibold text-amber-950">
+            Why is this issue being reopened?
+          </label>
+          <input
+            type="text"
+            required
+            value={reopenDraft}
+            onChange={(e) => setReopenDraft(e.target.value)}
+            placeholder="e.g., Printer disconnected again during midday rush..."
+            className="w-full px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-xs focus:outline-none"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowReopenInput(false)}
+              className="px-2.5 py-1 text-xs text-[#5C5954]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="px-3 py-1 rounded-lg bg-amber-900 text-white text-xs font-semibold"
+            >
+              Reopen issue
+            </button>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// MODAL: START OR RESUME CHECKLIST RUN (Prevents Accidental Duplicates)
+// ============================================================================
+function StartChecklistRunModal({
+  type,
+  stores,
+  initialStoreId,
+  existingRuns,
+  unresolvedIssues = [],
+  onClose,
+  onStart,
+  onResume,
+}) {
+  const [storeId, setStoreId] = useState(initialStoreId || stores[0]?.id || '');
+  const selectedStore = stores.find((s) => s.id === storeId) || stores[0];
+  const defaultOpDate = selectedStore
+    ? getOperationalDateInTimezone(selectedStore.timezone)
+    : getTodayLocalYYYYMMDD();
+
+  const [operationalDate, setOperationalDate] = useState(defaultOpDate);
+  const [shiftLabel, setShiftLabel] = useState(
+    type === 'opening' ? 'Morning Opening' : 'Evening Closing'
+  );
+  const [confirmDuplicate, setConfirmDuplicate] = useState(false);
+
+  useEffect(() => {
+    if (selectedStore) {
+      setOperationalDate(getOperationalDateInTimezone(selectedStore.timezone));
+      setConfirmDuplicate(false);
+    }
+  }, [storeId]);
+
+  const matchingRuns = existingRuns.filter(
+    (r) =>
+      r.store_id === storeId &&
+      r.type === type &&
+      r.operational_date === operationalDate
+  );
+
+  const storeHandoffIssues = unresolvedIssues.filter((i) => i.store_id === storeId);
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (matchingRuns.length > 0 && !confirmDuplicate) {
+      setConfirmDuplicate(true);
+      return;
+    }
+    onStart({ storeId, type, operationalDate, shiftLabel });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
+    >
+      <div className="bg-white w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+              Store Operations
+            </span>
+            <h2 className="text-lg font-bold text-[#1C1B1A]">
+              {type === 'opening' ? 'Start Store Opening' : 'Start Store Closing'}
+            </h2>
+          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">Store</label>
+            <select
+              value={storeId}
+              onChange={(e) => setStoreId(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+            >
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.timezone})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+                Operational Date
+              </label>
+              <input
+                type="date"
+                required
+                value={operationalDate}
+                onChange={(e) => {
+                  setOperationalDate(e.target.value);
+                  setConfirmDuplicate(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+                Shift Label
+              </label>
+              <input
+                type="text"
+                required
+                value={shiftLabel}
+                onChange={(e) => setShiftLabel(e.target.value)}
+                placeholder="e.g., Morning Opening"
+                className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Unresolved Handoff Issues Preview before starting */}
+          {storeHandoffIssues.length > 0 && (
+            <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-2xl p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-[#1C1B1A] flex items-center gap-1.5">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+                {storeHandoffIssues.length} unresolved store issue
+                {storeHandoffIssues.length === 1 ? '' : 's'} active
+              </p>
+              <ul className="space-y-1 text-xs text-[#5C5954]">
+                {storeHandoffIssues.slice(0, 3).map((iss) => (
+                  <li key={iss.id} className="truncate">
+                    • {iss.title}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Duplicate Run Detection */}
+          {matchingRuns.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 space-y-2.5">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                <div className="text-xs text-amber-900 space-y-1">
+                  <p className="font-semibold">
+                    An {type} run already exists for {selectedStore?.name} on {operationalDate}.
+                  </p>
+                  <p>Resume the existing run to avoid duplicate records, or confirm an extra shift.</p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                {matchingRuns.map((mr) => (
+                  <button
+                    type="button"
+                    key={mr.id}
+                    onClick={() => onResume(mr.id)}
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-xs font-semibold text-[#1C1B1A]"
+                  >
+                    <span>
+                      Resume: {mr.shift_label} ({mr.status === 'submitted' ? 'Submitted' : 'In progress'})
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-amber-700" />
+                  </button>
+                ))}
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-amber-950 pt-1 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={confirmDuplicate}
+                  onChange={(e) => setConfirmDuplicate(e.target.checked)}
+                  className="rounded border-amber-400 text-[#E05A47] focus:ring-[#E05A47]"
+                />
+                <span>Create an additional {type} run for a separate shift</span>
+              </label>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5C5954] hover:bg-[#F3F1EC]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={matchingRuns.length > 0 && !confirmDuplicate}
+              className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
+            >
+              {matchingRuns.length > 0 ? 'Start additional run' : `Start ${type}`}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 6: CHECKLIST RUN EXECUTION & SUBMISSION VIEW
+// ============================================================================
+function ChecklistRunDetailView({
+  run,
+  allStoreRuns = [],
+  storeIssues = [],
+  activeRole,
+  onChangeRole,
+  onBack,
+  onOpenRun,
+  onUpdateResponse,
+  onAcknowledgeIssue,
+  onAssignIssue,
+  onAddIssueUpdate,
+  onResolveIssue,
+  onReopenIssue,
+  onSubmitRun,
+  onReopenRun,
+}) {
+  const [waivingItemId, setWaivingItemId] = useState(null);
+  const [waiverReason, setWaiverReason] = useState('');
+  const [showReopenBox, setShowReopenBox] = useState(false);
+  const [reopenReason, setReopenReason] = useState('');
+
+  const isSubmitted = run.status === 'submitted';
+  const activeStoreIssues = useMemo(
+    () => storeIssues.filter((i) => i.status !== 'resolved'),
+    [storeIssues]
+  );
+  const evaluation = useMemo(
+    () => evaluateChecklistRun(run, storeIssues),
+    [run, storeIssues]
+  );
+  const sections = run.template_snapshot?.sections || [];
+
+  const handleApplyWaiver = (itemId) => {
+    if (activeRole !== 'manager' || !waiverReason.trim()) return;
+    onUpdateResponse(itemId, {
+      waived: true,
+      waiver_reason: waiverReason.trim(),
+      waiver_actor: 'Manager (Current Session)',
+      waiver_at: new Date().toISOString(),
+    });
+    setWaivingItemId(null);
+    setWaiverReason('');
+  };
+
+  return (
+    <div className="space-y-6 pb-10">
+      {/* Top Bar */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C5954] hover:text-[#1C1B1A] py-1 px-2 -ml-2 rounded-lg"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Store Ops</span>
+        </button>
+
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1 bg-[#F3F1EC] p-0.5 rounded-xl border border-[#E6E2D8]">
+            <button
+              type="button"
+              onClick={() => onChangeRole('manager')}
+              className={`px-2 py-1 rounded-lg text-[11px] font-semibold ${
+                activeRole === 'manager' ? 'bg-white text-[#1C1B1A] shadow-2xs' : 'text-[#5C5954]'
+              }`}
+            >
+              Manager
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeRole('team_member')}
+              className={`px-2 py-1 rounded-lg text-[11px] font-semibold ${
+                activeRole === 'team_member'
+                  ? 'bg-white text-[#1C1B1A] shadow-2xs'
+                  : 'text-[#5C5954]'
+              }`}
+            >
+              Team Member
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Run Header & Live Outcome Card */}
+      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+          <div>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5954] mb-1">
+              <span className="font-semibold text-[#3B6E9C]">{run.store_name}</span>
+              <span>·</span>
+              <span>{formatOperationalDateDisplay(run.operational_date)}</span>
+              <span>·</span>
+              <span>{run.shift_label}</span>
+              <span className="text-[11px] px-1.5 py-0.2 rounded bg-[#F3F1EC] text-[#7A766F]">
+                Snapshot v{run.template_version || 1}
+              </span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold text-[#1C1B1A]">
+              {run.template_snapshot?.title || 'Checklist Run'}
+            </h1>
+            <p className="text-xs text-[#7A766F] mt-1">
+              Started by {run.started_by_name} · Timezone: {run.store_timezone}
+            </p>
+          </div>
+
+          <div className="flex flex-col items-start sm:items-end gap-1.5">
+            {isSubmitted ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-[#1C1B1A] text-white">
+                <Lock className="w-3 h-3" />
+                Submitted (Read-only)
+              </span>
+            ) : (
+              <span className="text-xs font-semibold px-3 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                In Progress · {evaluation.answeredItems}/{evaluation.totalItems}
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Live or Final Outcome Explanation Box */}
+        <div
+          className={`rounded-xl p-3.5 border space-y-2.5 ${
+            (isSubmitted && run.outcome ? run.outcome.tone : evaluation.outcomeTone) === 'positive'
+              ? 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
+              : (isSubmitted && run.outcome ? run.outcome.tone : evaluation.outcomeTone) ===
+                'warning'
+              ? 'bg-amber-50/80 border-amber-200 text-amber-950'
+              : 'bg-red-50/70 border-red-200 text-red-950'
+          }`}
+        >
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                {isSubmitted ? 'Submitted Outcome (Historical)' : 'Current Readiness / Outcome'}
+              </span>
+              <OutcomeBadge
+                label={isSubmitted && run.outcome ? run.outcome.label : evaluation.outcomeLabel}
+                tone={isSubmitted && run.outcome ? run.outcome.tone : evaluation.outcomeTone}
+              />
+            </div>
+            <p className="text-xs leading-relaxed pt-0.5">
+              {isSubmitted && run.outcome ? run.outcome.reason : evaluation.outcomeReason}
+            </p>
+          </div>
+
+          {/* Explainable Readiness Breakdown: "Needs attention" vs "Can wait" */}
+          {!isSubmitted &&
+            (evaluation.unresolvedBlocking.length > 0 ||
+              evaluation.nonBlockingIssues.length > 0) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-black/10 text-xs">
+                {evaluation.unresolvedBlocking.length > 0 && (
+                  <div>
+                    <p className="font-bold text-red-900 mb-1">
+                      Needs attention (Blocks opening):
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-red-950">
+                      {evaluation.unresolvedBlocking.map((b, idx) => (
+                        <li key={idx}>
+                          {b.effectiveIssue?.title || b.resp?.issue_title || b.item.title}
+                          {(b.effectiveIssue?.owner_name || b.resp?.owner_name) &&
+                            ` — ${b.effectiveIssue?.owner_name || b.resp?.owner_name}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {evaluation.nonBlockingIssues.length > 0 && (
+                  <div>
+                    <p className="font-bold text-amber-950 mb-1">
+                      Can wait (Tracked non-blocking issues):
+                    </p>
+                    <ul className="list-disc pl-4 space-y-0.5 text-amber-950">
+                      {evaluation.nonBlockingIssues.map((nb, idx) => (
+                        <li key={idx}>
+                          {nb.effectiveIssue?.title || nb.resp?.issue_title || nb.item.title}
+                          {(nb.effectiveIssue?.workaround || nb.resp?.workaround) &&
+                            ` (Workaround: ${
+                              nb.effectiveIssue?.workaround || nb.resp?.workaround
+                            })`}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
+
+          {/* Historical Submission vs Current Issue Status Comparison */}
+          {isSubmitted &&
+            run.outcome?.submitted_issues_snapshot &&
+            run.outcome.submitted_issues_snapshot.length > 0 && (
+              <div className="pt-2 border-t border-black/10 space-y-1.5 text-xs">
+                <p className="font-bold uppercase tracking-wider text-[10px] opacity-80">
+                  Issue Status: At Submission vs. Now
+                </p>
+                <div className="space-y-1.5">
+                  {run.outcome.submitted_issues_snapshot.map((snap) => {
+                    const liveIssue = storeIssues.find((i) => i.id === snap.issue_id);
+                    const isNowResolved = liveIssue?.status === 'resolved';
+                    return (
+                      <div
+                        key={snap.issue_id}
+                        className="bg-white/80 rounded-lg px-3 py-2 border border-black/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"
+                      >
+                        <div>
+                          <span className="font-semibold text-[#1C1B1A]">{snap.title}</span>
+                          {snap.workaround_at_submission && (
+                            <span className="text-[#5C5954] ml-2">
+                              (Workaround: {snap.workaround_at_submission})
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] shrink-0">
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-medium">
+                            At submission: Unresolved
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded font-semibold ${
+                              isNowResolved
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : 'bg-[#F3F1EC] text-[#5C5954]'
+                            }`}
+                          >
+                            Current status:{' '}
+                            {isNowResolved
+                              ? `Resolved by ${liveIssue.resolved_by}`
+                              : liveIssue?.status === 'in_progress'
+                              ? 'In progress'
+                              : 'Open'}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+        </div>
+
+        {/* Reopen History Audit Trail (if ever reopened) */}
+        {run.reopen_history && run.reopen_history.length > 0 && (
+          <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 text-xs space-y-1">
+            <p className="font-semibold text-[#5C5954]">Reopen History</p>
+            {run.reopen_history.map((entry, i) => (
+              <p key={i} className="text-[#7A766F]">
+                Reopened by <strong>{entry.reopened_by_name}</strong>: “{entry.reason}”
+              </p>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Prominent Handoff Issues Banner during Store Opening */}
+      {run.type === 'opening' && activeStoreIssues.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+              <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+              From the Previous Shift ({activeStoreIssues.length})
+            </h2>
+            <span className="text-[11px] text-[#7A766F]">
+              Acknowledge means “I have seen this” — it does not mark the issue fixed
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {activeStoreIssues.map((issue) => (
+              <StoreIssueCard
+                key={issue.id}
+                issue={issue}
+                allRuns={allStoreRuns}
+                onOpenRun={onOpenRun}
+                onAcknowledge={() => onAcknowledgeIssue(issue.id)}
+                onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
+                onAddUpdate={(text) => onAddIssueUpdate(issue.id, text)}
+                onResolve={(note) => onResolveIssue(issue.id, note)}
+                onReopen={(reason) => onReopenIssue(issue.id, reason)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Checklist Sections & Structured Items */}
+      <div className="space-y-6">
+        {sections.map((section) => (
+          <section key={section.id} className="space-y-2.5">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5C5954] px-1">
+              {section.title}
+            </h2>
+
+            <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F0EDE6] overflow-hidden shadow-2xs">
+              {(section.items || []).map((item) => {
+                const resp = run.responses?.[item.id] || {};
+                const unfavorable = isItemResponseUnfavorable(item, resp);
+                const isWaived = Boolean(resp.waived);
+                const isMissingRequired = item.required && !resp.answered && !isWaived;
+
+                return (
+                  <div key={item.id} className="p-4 sm:p-5 space-y-3">
+                    {/* Item Title & Badges */}
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
+                      <div className="space-y-1">
+                        <p className="text-sm font-semibold text-[#1C1B1A] leading-snug">
+                          {item.title}
+                        </p>
+                        {item.instructions && (
+                          <p className="text-xs text-[#7A766F]">{item.instructions}</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        {item.required && (
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                              isMissingRequired
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-[#F3F1EC] text-[#5C5954] border-transparent'
+                            }`}
+                          >
+                            Required
+                          </span>
+                        )}
+                        {item.blocking && (
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                              unfavorable
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-[#F3F1EC] text-[#5C5954] border-transparent'
+                            }`}
+                          >
+                            Blocking
+                          </span>
+                        )}
+                        {isWaived && (
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200">
+                            Waived
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Structured Response Input Controls */}
+                    <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                      {item.response_type === 'checkbox' && (
+                        <button
+                          type="button"
+                          disabled={isSubmitted}
+                          onClick={() =>
+                            onUpdateResponse(item.id, {
+                              answered: !resp.value,
+                              value: !resp.value,
+                            })
+                          }
+                          className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
+                            resp.answered && resp.value === true
+                              ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
+                              : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                          }`}
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>{resp.answered && resp.value ? 'Completed' : 'Mark complete'}</span>
+                        </button>
+                      )}
+
+                      {item.response_type === 'yes_no' && (
+                        <div className="inline-flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={isSubmitted}
+                            onClick={() =>
+                              onUpdateResponse(item.id, {
+                                answered: true,
+                                value: 'yes',
+                                report_problem_open: false,
+                              })
+                            }
+                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
+                              resp.answered && resp.value === 'yes'
+                                ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
+                                : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                            }`}
+                          >
+                            Working / Yes
+                          </button>
+                          <button
+                            type="button"
+                            disabled={isSubmitted}
+                            onClick={() =>
+                              onUpdateResponse(item.id, {
+                                answered: true,
+                                value: 'no',
+                                report_problem_open: true,
+                              })
+                            }
+                            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
+                              resp.answered && resp.value === 'no'
+                                ? 'bg-red-600 border-red-600 text-white'
+                                : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                            }`}
+                          >
+                            Problem / No
+                          </button>
+                          {item.allow_na && (
+                            <button
+                              type="button"
+                              disabled={isSubmitted}
+                              onClick={() =>
+                                onUpdateResponse(item.id, {
+                                  answered: true,
+                                  value: 'na',
+                                  report_problem_open: false,
+                                })
+                              }
+                              className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
+                                resp.answered && resp.value === 'na'
+                                  ? 'bg-[#525866] border-[#525866] text-white'
+                                  : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                              }`}
+                            >
+                              Not applicable
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {item.response_type === 'number' && (
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            disabled={isSubmitted}
+                            value={resp.answered && resp.value !== 'na' ? resp.value : ''}
+                            placeholder="Enter count..."
+                            onChange={(e) => {
+                              const raw = e.target.value;
+                              if (raw === '') {
+                                onUpdateResponse(item.id, { answered: false, value: null });
+                              } else {
+                                onUpdateResponse(item.id, {
+                                  answered: true,
+                                  value: Number(raw),
+                                });
+                              }
+                            }}
+                            className="w-36 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-semibold text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-60"
+                          />
+                          {typeof item.min_acceptable === 'number' && (
+                            <span className="text-[11px] text-[#7A766F]">
+                              Target: ≥ {item.min_acceptable}
+                            </span>
+                          )}
+                        </div>
+                      )}
+
+                      {item.response_type === 'text' && (
+                        <input
+                          type="text"
+                          disabled={isSubmitted}
+                          value={resp.answered ? resp.value || '' : ''}
+                          placeholder="Type shift note..."
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateResponse(item.id, {
+                              answered: val.trim().length > 0,
+                              value: val,
+                            });
+                          }}
+                          className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-60"
+                        />
+                      )}
+
+                      {/* Quick "Report problem" button on any item */}
+                      {!isSubmitted &&
+                        item.response_type !== 'text' &&
+                        !unfavorable &&
+                        !resp.report_problem_open && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onUpdateResponse(item.id, {
+                                report_problem_open: true,
+                                flagged_for_next_opening: run.type === 'closing',
+                              })
+                            }
+                            className="text-xs font-medium text-[#7A766F] hover:text-[#E05A47] px-2 py-1"
+                          >
+                            + Report problem
+                          </button>
+                        )}
+
+                      {/* Authorized Waiver Control for Unanswered Required Items (Cannot bypass blocking unfavorable responses) */}
+                      {!isSubmitted &&
+                        item.required &&
+                        !resp.answered &&
+                        !isWaived &&
+                        activeRole === 'manager' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWaivingItemId(item.id);
+                              setWaiverReason('');
+                            }}
+                            className="ml-auto text-xs font-semibold text-purple-700 hover:underline px-2 py-1"
+                          >
+                            Authorize waiver
+                          </button>
+                        )}
+                    </div>
+                    {/* Progressive Issue Capture & Existing-Issue Linker */}
+                    {(unfavorable ||
+                      resp.report_problem_open ||
+                      resp.linked_issue_id ||
+                      (resp.issue_note && resp.issue_note.trim().length > 0) ||
+                      (resp.issue_title && resp.issue_title.trim().length > 0)) && (
+                      <div
+                        className={`rounded-xl p-3.5 border space-y-3 ${
+                          unfavorable || resp.blocks_opening
+                            ? 'bg-red-50/60 border-red-200'
+                            : 'bg-[#FAF9F6] border-[#E6E2D8]'
+                        }`}
+                      >
+                        {/* Step 4 Support: Link to an existing store issue or create a separate issue */}
+                        {storeIssues.length > 0 && !isSubmitted && (
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-black/10">
+                            <label className="text-[11px] font-semibold text-[#5C5954]">
+                              Continuity — Link to existing store issue or create separate:
+                            </label>
+                            <select
+                              value={resp.linked_issue_id || ''}
+                              onChange={(e) => {
+                                const chosenId = e.target.value || null;
+                                const chosenIssue = storeIssues.find((i) => i.id === chosenId);
+                                if (chosenIssue) {
+                                  onUpdateResponse(item.id, {
+                                    linked_issue_id: chosenIssue.id,
+                                    issue_title: chosenIssue.title,
+                                    issue_note: chosenIssue.description || '',
+                                    workaround: chosenIssue.workaround || '',
+                                    owner_name:
+                                      chosenIssue.owner_name || chosenIssue.assignee_name || '',
+                                    blocks_opening: Boolean(chosenIssue.blocking),
+                                    flagged_for_next_opening: true,
+                                  });
+                                } else {
+                                  onUpdateResponse(item.id, { linked_issue_id: null });
+                                }
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A]"
+                            >
+                              <option value="">+ Create a separate issue</option>
+                              {storeIssues.map((iss) => (
+                                <option key={iss.id} value={iss.id}>
+                                  Link existing: {iss.title} (
+                                  {iss.status === 'resolved' ? 'Resolved' : 'Open'})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+
+                        {/* Show Linked Issue Status Banner if linked */}
+                        {resp.linked_issue_id &&
+                          (() => {
+                            const linked = storeIssues.find((i) => i.id === resp.linked_issue_id);
+                            if (!linked) return null;
+                            return (
+                              <div className="bg-white rounded-lg px-3 py-2 border border-[#E6E2D8] flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <span>
+                                  Linked to continuous issue: <strong>{linked.title}</strong>
+                                  {linked.workaround && ` · Workaround: ${linked.workaround}`}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded font-semibold text-[11px] ${
+                                    linked.status === 'resolved'
+                                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                                      : 'bg-amber-50 text-amber-900 border border-amber-200'
+                                  }`}
+                                >
+                                  {linked.status === 'resolved'
+                                    ? `Resolved by ${linked.resolved_by}`
+                                    : `Current status: ${
+                                        linked.status === 'in_progress' ? 'In progress' : 'Open'
+                                      }`}
+                                </span>
+                              </div>
+                            );
+                          })()}
+
+                        {/* Progressive Fields: Title, Details, Workaround, Owner */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                              Short issue title
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isSubmitted}
+                              value={resp.issue_title || ''}
+                              onChange={(e) =>
+                                onUpdateResponse(item.id, { issue_title: e.target.value })
+                              }
+                              placeholder="e.g., Receipt printer disconnects"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                              Temporary workaround
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isSubmitted}
+                              value={resp.workaround || ''}
+                              onChange={(e) =>
+                                onUpdateResponse(item.id, { workaround: e.target.value })
+                              }
+                              placeholder="e.g., Use register 2"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                              What happened? (Details)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isSubmitted}
+                              value={resp.issue_note || ''}
+                              onChange={(e) =>
+                                onUpdateResponse(item.id, { issue_note: e.target.value })
+                              }
+                              placeholder="e.g., Register 1 loses connection intermittently..."
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                              Follow-up owner (if known)
+                            </label>
+                            <input
+                              type="text"
+                              disabled={isSubmitted}
+                              value={resp.owner_name || ''}
+                              onChange={(e) =>
+                                onUpdateResponse(item.id, { owner_name: e.target.value })
+                              }
+                              placeholder="e.g., Alex Rivera"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                            />
+                          </div>
+                        </div>
+
+                        {/* Toggles: Carry into next opening & Blocks opening */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <div className="flex flex-wrap items-center gap-4">
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1B1A] cursor-pointer">
+                              <input
+                                type="checkbox"
+                                disabled={isSubmitted}
+                                checked={Boolean(resp.flagged_for_next_opening)}
+                                onChange={(e) =>
+                                  onUpdateResponse(item.id, {
+                                    flagged_for_next_opening: e.target.checked,
+                                  })
+                                }
+                                className="rounded border-[#CFC9BC] text-[#E05A47] focus:ring-[#E05A47]"
+                              />
+                              <span>Carry into next opening</span>
+                            </label>
+
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-red-800 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                disabled={isSubmitted || item.blocking}
+                                checked={Boolean(item.blocking || resp.blocks_opening)}
+                                onChange={(e) =>
+                                  onUpdateResponse(item.id, {
+                                    blocks_opening: e.target.checked,
+                                  })
+                                }
+                                className="rounded border-[#CFC9BC] text-red-600 focus:ring-red-600"
+                              />
+                              <span>Blocks opening</span>
+                            </label>
+                          </div>
+
+                          {!isSubmitted && !unfavorable && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onUpdateResponse(item.id, {
+                                  report_problem_open: false,
+                                  issue_title: '',
+                                  issue_note: '',
+                                  workaround: '',
+                                  owner_name: '',
+                                  linked_issue_id: null,
+                                  flagged_for_next_opening: false,
+                                  blocks_opening: false,
+                                })
+                              }
+                              className="text-[11px] text-[#7A766F] hover:text-red-600"
+                            >
+                              Dismiss problem form
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Inline Waiver Form (Manager Only) */}
+                    {waivingItemId === item.id && !isSubmitted && activeRole === 'manager' && (
+                      <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 space-y-2">
+                        <label className="block text-xs font-semibold text-purple-950">
+                          Authorized manager waiver reason (recorded in run history)
+                        </label>
+                        <input
+                          type="text"
+                          value={waiverReason}
+                          onChange={(e) => setWaiverReason(e.target.value)}
+                          placeholder="Why is this required check being waived today?"
+                          className="w-full px-3 py-1.5 rounded-lg bg-white border border-purple-200 text-xs focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWaivingItemId(null);
+                              setWaiverReason('');
+                            }}
+                            className="px-2.5 py-1 text-xs text-[#5C5954]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!waiverReason.trim()}
+                            onClick={() => handleApplyWaiver(item.id)}
+                            className="px-3 py-1 rounded-lg bg-purple-800 text-white text-xs font-semibold disabled:opacity-40"
+                          >
+                            Record waiver
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Attribution line */}
+                    {resp.answered && resp.updated_by_name && (
+                      <p className="text-[11px] text-[#9A958C]">
+                        Answered by {resp.updated_by_name}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </div>
+
+      {/* Submission / Reopen Footer Card */}
+      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 shadow-sm space-y-4">
+        {!isSubmitted ? (
+          <>
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-[#1C1B1A]">
+                {run.type === 'opening' ? 'Opening Summary & Sign-Off' : 'Closing Handoff & Sign-Off'}
+              </h3>
+              <p className="text-xs text-[#5C5954]">{evaluation.outcomeReason}</p>
+            </div>
+
+            {/* Closing Handoff Summary Preview */}
+            {run.type === 'closing' && (
+              <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-xl p-3 space-y-1.5 text-xs">
+                <p className="font-semibold text-[#1C1B1A] flex items-center gap-1.5">
+                  <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+                  Issues queued for next opening shift
+                </p>
+                {(() => {
+                  const flaggedItems = [];
+                  sections.forEach((sec) => {
+                    (sec.items || []).forEach((it) => {
+                      const r = run.responses?.[it.id];
+                      if (r?.flagged_for_next_opening) {
+                        flaggedItems.push(r.issue_note?.trim() || it.title);
+                      }
+                    });
+                  });
+                  if (flaggedItems.length === 0) {
+                    return (
+                      <p className="text-[#7A766F]">
+                        No items marked for next opening. Toggle “Mark issue for next opening
+                        handoff” on any flagged item above to carry it over.
+                      </p>
+                    );
+                  }
+                  return (
+                    <ul className="list-disc pl-4 text-[#4A4742] space-y-0.5">
+                      {flaggedItems.map((txt, idx) => (
+                        <li key={idx}>{txt}</li>
+                      ))}
+                    </ul>
+                  );
+                })()}
+              </div>
+            )}
+
+            {evaluation.missingRequired.length > 0 && (
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-900 space-y-1">
+                <p className="font-semibold">
+                  Cannot submit yet — {evaluation.missingRequired.length} required item
+                  {evaluation.missingRequired.length === 1 ? '' : 's'} unanswered:
+                </p>
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {evaluation.missingRequired.map(({ item }) => (
+                    <li key={item.id}>{item.title}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+              <span className="text-xs text-[#7A766F]">
+                Once submitted, responses lock to preserve shift history.
+              </span>
+              <button
+                type="button"
+                disabled={!evaluation.canSubmit}
+                onClick={onSubmitRun}
+                className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
+              >
+                {run.type === 'opening'
+                  ? `Submit opening (${evaluation.outcomeLabel})`
+                  : `Submit closing (${evaluation.outcomeLabel})`}
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <p className="text-sm font-bold text-[#1C1B1A]">
+                  Submitted as “{run.outcome?.label || evaluation.outcomeLabel}”
+                </p>
+                <p className="text-xs text-[#7A766F]">
+                  Submitted by {run.submitted_by_name} · Responses are locked.
+                </p>
+              </div>
+
+              {activeRole === 'manager' && !showReopenBox && (
+                <button
+                  type="button"
+                  onClick={() => setShowReopenBox(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+                >
+                  <Unlock className="w-3.5 h-3.5" />
+                  Reopen as Manager
+                </button>
+              )}
+            </div>
+
+            {showReopenBox && (
+              <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-xl p-3.5 space-y-2.5">
+                <label className="block text-xs font-semibold text-[#1C1B1A]">
+                  Reason for reopening (recorded in run history)
+                </label>
+                <input
+                  type="text"
+                  value={reopenReason}
+                  onChange={(e) => setReopenReason(e.target.value)}
+                  placeholder="e.g., POS terminal came back online after reboot..."
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowReopenBox(false);
+                      setReopenReason('');
+                    }}
+                    className="px-3 py-1.5 text-xs text-[#5C5954]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!reopenReason.trim()}
+                    onClick={() => {
+                      onReopenRun(reopenReason);
+                      setShowReopenBox(false);
+                      setReopenReason('');
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-[#1C1B1A] text-white text-xs font-semibold disabled:opacity-40"
+                  >
+                    Confirm reopen
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: TASK QUICK-ADD INPUT (Supports Enter & Multiline Paste)
+// ============================================================================
+function TaskQuickAddInput({ placeholder, onAdd }) {
+  const [value, setValue] = useState('');
+
+  const handleSubmit = (e) => {
+    e?.preventDefault();
+    if (!value.trim()) return;
+    const lines = value
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    onAdd(lines);
+    setValue('');
+  };
+
+  const handlePaste = (e) => {
+    const pasted = e.clipboardData?.getData('text');
+    if (pasted && pasted.includes('\n')) {
+      e.preventDefault();
+      const lines = pasted
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (lines.length > 0) {
+        onAdd(lines);
+        setValue('');
+      }
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="flex items-center gap-2">
+      <div className="w-8 h-8 rounded-xl bg-[#FAF9F6] flex items-center justify-center text-[#9A958C] shrink-0">
+        <Plus className="w-4 h-4" />
+      </div>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        onPaste={handlePaste}
+        placeholder={placeholder}
+        aria-label="New task title"
+        className="flex-1 bg-transparent text-sm text-[#1C1B1A] placeholder-[#9A958C] py-2 focus:outline-none"
+      />
+      {value.trim().length > 0 && (
+        <button
+          type="submit"
+          className="px-3.5 py-1.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors shrink-0"
+        >
+          Add
+        </button>
+      )}
+    </form>
+  );
+}
+
+// ============================================================================
+// COMPONENT: UNCLUTTERED TASK ROW
+// ============================================================================
+function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }) {
+  const isCompleted = task.status === 'completed';
+  const dueInfo = formatTaskDueLabel(task);
+
+  return (
+    <div className="group flex items-center gap-3 px-4 py-3.5 hover:bg-[#FAF9F6]/80 transition-colors">
+      {/* Tactile Animated Checkbox */}
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={isCompleted}
+        aria-label={isCompleted ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
+        onClick={onToggle}
+        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+          isCompleted
+            ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white scale-95'
+            : 'border-[#CFC9BC] hover:border-[#E05A47] bg-white'
+        }`}
+      >
+        <Check
+          className={`w-3.5 h-3.5 stroke-[3] transition-transform duration-200 ${
+            isCompleted ? 'scale-100' : 'scale-0'
+          }`}
+        />
+      </button>
+
+      {/* Main Clickable Area -> Opens Task Detail Drawer */}
+      <button
+        type="button"
+        onClick={onOpen}
+        className="flex-1 min-w-0 text-left flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 focus:outline-none focus-visible:underline"
+      >
+        <div className="min-w-0 flex items-center gap-2">
+          <span
+            className={`text-sm leading-snug transition-colors truncate ${
+              isCompleted ? 'line-through text-[#9A958C]' : 'text-[#1C1B1A] font-medium'
+            }`}
+          >
+            {task.title}
+          </span>
+          {task.notes && (
+            <FileText
+              className="w-3.5 h-3.5 text-[#9A958C] shrink-0"
+              aria-label="Has notes"
+            />
+          )}
+        </div>
+
+        {/* Restrained Metadata (List chip in Today view + Due date) */}
+        <div className="flex items-center gap-2 shrink-0">
+          {listBadge && (
+            <span
+              onClick={(e) => {
+                if (onNavigateList) {
+                  e.stopPropagation();
+                  onNavigateList(listBadge.id);
+                }
+              }}
+              className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F3F1EC] text-[#5C5954] hover:bg-[#E6E2D8] transition-colors"
+            >
+              {listBadge.title}
+            </span>
+          )}
+
+          {dueInfo && (
+            <span
+              className={`inline-flex items-center gap-1 text-xs font-medium ${
+                dueInfo.isOverdue
+                  ? 'text-amber-700'
+                  : dueInfo.isToday
+                  ? 'text-[#E05A47]'
+                  : 'text-[#7A766F]'
+              }`}
+            >
+              <Calendar className="w-3 h-3" />
+              {dueInfo.label}
+            </span>
+          )}
+        </div>
+      </button>
+
+      {/* Quick Delete Action on Hover / Focus */}
+      <button
+        type="button"
+        onClick={onDelete}
+        aria-label={`Delete "${task.title}"`}
+        className="p-1.5 rounded-lg text-[#9A958C] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-red-600 hover:bg-red-50 transition-all"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: CREATE LIST MODAL
+// ============================================================================
+function CreateListModal({ onClose, onCreate }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [color, setColor] = useState('terracotta');
+  const [icon, setIcon] = useState('layers');
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    onCreate({ title, description, color, icon });
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-list-title"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[1px] p-0 sm:p-4"
+    >
+      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 id="create-list-title" className="text-lg font-bold text-[#1C1B1A]">
+            New List
+          </h2>
+          <button
+            onClick={onClose}
+            aria-label="Close modal"
+            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label htmlFor="list-title-input" className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+              List name
+            </label>
+            <input
+              id="list-title-input"
+              type="text"
+              autoFocus
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="e.g., Sunday Groceries, Kyoto Trip..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="list-desc-input" className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+              Description <span className="font-normal text-[#8C877E]">(optional)</span>
+            </label>
+            <input
+              id="list-desc-input"
+              type="text"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="What is this list for?"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+            />
+          </div>
+
+          {/* Color & Icon Pickers */}
+          <div className="grid grid-cols-2 gap-4 pt-1">
+            <div>
+              <span className="block text-xs font-semibold text-[#5C5954] mb-2">Color</span>
+              <div className="flex flex-wrap gap-2">
+                {LIST_COLORS.map((c) => (
+                  <button
+                    type="button"
+                    key={c.id}
+                    onClick={() => setColor(c.id)}
+                    aria-label={c.name}
+                    className={`w-7 h-7 rounded-full transition-transform ${
+                      color === c.id ? 'scale-110 ring-2 ring-offset-2 ring-[#1C1B1A]' : ''
+                    }`}
+                    style={{ backgroundColor: c.hex }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-[#5C5954] mb-2">Icon</span>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(LIST_ICONS).map(([key, IconComp]) => (
+                  <button
+                    type="button"
+                    key={key}
+                    onClick={() => setIcon(key)}
+                    aria-label={`Icon ${key}`}
+                    className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
+                      icon === key
+                        ? 'bg-[#1C1B1A] text-white'
+                        : 'bg-[#F3F1EC] text-[#5C5954] hover:bg-[#E6E2D8]'
+                    }`}
+                  >
+                    <IconComp className="w-4 h-4" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-2 pt-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#5C5954] hover:bg-[#F3F1EC]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!title.trim()}
+              className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-sm font-semibold transition-colors"
+            >
+              Create List
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: TASK DETAIL DRAWER / PANEL
+// ============================================================================
+function TaskDetailDrawer({ task, list, onClose, onUpdate, onToggleComplete, onDelete }) {
+  const [title, setTitle] = useState(task.title);
+  const [notes, setNotes] = useState(task.notes || '');
+
+  // Extract local date and optional time from task.due_date or task.due_at
+  const initialDate = useMemo(() => {
+    if (task.due_date) return task.due_date;
+    if (task.due_at) {
+      const dt = new Date(task.due_at);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(
+        dt.getDate()
+      ).padStart(2, '0')}`;
+    }
+    return '';
+  }, [task.due_date, task.due_at]);
+
+  const initialTime = useMemo(() => {
+    if (task.due_at) {
+      const dt = new Date(task.due_at);
+      return `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(
+        2,
+        '0'
+      )}`;
+    }
+    return '';
+  }, [task.due_at]);
+
+  const [dateInput, setDateInput] = useState(initialDate);
+  const [timeInput, setTimeInput] = useState(initialTime);
+
+  useEffect(() => {
+    setTitle(task.title);
+    setNotes(task.notes || '');
+    setDateInput(initialDate);
+    setTimeInput(initialTime);
+  }, [task.id, task.title, task.notes, initialDate, initialTime]);
+
+  const handleSaveTitle = () => {
+    const trimmed = title.trim();
+    if (trimmed && trimmed !== task.title) {
+      onUpdate({ title: trimmed });
+    } else {
+      setTitle(task.title);
+    }
+  };
+
+  const handleSaveNotes = () => {
+    if (notes !== (task.notes || '')) {
+      onUpdate({ notes });
+    }
+  };
+
+  const applyDeadline = (nextDate, nextTime) => {
+    setDateInput(nextDate);
+    setTimeInput(nextTime);
+
+    if (!nextDate) {
+      onUpdate({ due_date: null, due_at: null });
+      return;
+    }
+
+    if (nextTime) {
+      // Timed deadline stored as UTC ISO timestamp
+      const [y, m, d] = nextDate.split('-').map(Number);
+      const [hh, mm] = nextTime.split(':').map(Number);
+      const localDt = new Date(y, m - 1, d, hh, mm, 0);
+      onUpdate({ due_date: null, due_at: localDt.toISOString() });
+    } else {
+      // Date-only deadline stored as YYYY-MM-DD string
+      onUpdate({ due_date: nextDate, due_at: null });
+    }
+  };
+
+  const isCompleted = task.status === 'completed';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Task details"
+      className="fixed inset-0 z-50 flex justify-end bg-black/30 backdrop-blur-[1px]"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md bg-white h-full border-l border-[#E6E2D8] shadow-2xl flex flex-col justify-between overflow-y-auto"
+      >
+        <div className="p-6 space-y-6">
+          {/* Top Bar */}
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+              {list ? list.title : 'Task Details'}
+            </span>
+            <button
+              onClick={onClose}
+              aria-label="Close task details"
+              className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          {/* Complete Toggle & Editable Title */}
+          <div className="flex items-start gap-3">
+            <button
+              type="button"
+              onClick={onToggleComplete}
+              aria-label={isCompleted ? 'Reopen task' : 'Complete task'}
+              className={`mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
+                isCompleted
+                  ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
+                  : 'border-[#CFC9BC] hover:border-[#E05A47]'
+              }`}
+            >
+              {isCompleted && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+            </button>
+            <textarea
+              rows={2}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={handleSaveTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  handleSaveTitle();
+                }
+              }}
+              className={`flex-1 text-lg font-semibold bg-transparent resize-none focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-1 -mx-2 ${
+                isCompleted ? 'line-through text-[#9A958C]' : 'text-[#1C1B1A]'
+              }`}
+            />
+          </div>
+
+          {/* Notes */}
+          <div className="space-y-1.5">
+            <label htmlFor="task-notes-area" className="block text-xs font-semibold text-[#5C5954]">
+              Notes
+            </label>
+            <textarea
+              id="task-notes-area"
+              rows={4}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              onBlur={handleSaveNotes}
+              placeholder="Add helpful context, links, or details..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] placeholder-[#9A958C] focus:border-[#E05A47] focus:outline-none"
+            />
+          </div>
+
+          {/* Due Date & Optional Time */}
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5C5954] flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-[#E05A47]" />
+                Due Date
+              </span>
+              {dateInput && (
+                <button
+                  type="button"
+                  onClick={() => applyDeadline('', '')}
+                  className="text-xs text-[#7A766F] hover:text-red-600"
+                >
+                  Clear date
+                </button>
+              )}
+            </div>
+
+            {/* Quick Date Chips */}
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => applyDeadline(getTodayLocalYYYYMMDD(), timeInput)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                  dateInput === getTodayLocalYYYYMMDD()
+                    ? 'bg-[#E05A47]/10 border-[#E05A47] text-[#E05A47]'
+                    : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                }`}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => applyDeadline(getRelativeDateYYYYMMDD(1), timeInput)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
+                  dateInput === getRelativeDateYYYYMMDD(1)
+                    ? 'bg-[#E05A47]/10 border-[#E05A47] text-[#E05A47]'
+                    : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                }`}
+              >
+                Tomorrow
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label htmlFor="due-date-picker" className="block text-[11px] text-[#7A766F] mb-1">
+                  Date
+                </label>
+                <input
+                  id="due-date-picker"
+                  type="date"
+                  value={dateInput}
+                  onChange={(e) => applyDeadline(e.target.value, e.target.value ? timeInput : '')}
+                  className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="due-time-picker" className="block text-[11px] text-[#7A766F] mb-1">
+                  Time <span className="text-[#9A958C]">(optional)</span>
+                </label>
+                <div className="relative">
+                  <input
+                    id="due-time-picker"
+                    type="time"
+                    disabled={!dateInput}
+                    value={timeInput}
+                    onChange={(e) => applyDeadline(dateInput, e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] disabled:opacity-50 focus:border-[#E05A47] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Phase 2 & Phase 3 Scope Indicators (Transparent, non-misleading) */}
+          <div className="pt-2 border-t border-[#F0EDE6] space-y-2.5">
+            <div className="flex items-center justify-between text-xs py-1">
+              <span className="text-[#7A766F]">Assignee</span>
+              <span className="font-medium text-[#5C5954]">Anyone (Sharing in Phase 2)</span>
+            </div>
+            <div className="flex items-center justify-between text-xs py-1">
+              <span className="text-[#7A766F] flex items-center gap-1.5">
+                <Clock className="w-3.5 h-3.5" />
+                Reminders
+              </span>
+              <span className="font-medium text-[#7A766F]">Available in Phase 3</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Footer Delete Action */}
+        <div className="p-4 border-t border-[#E6E2D8] bg-[#FAF9F6] flex items-center justify-between">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 className="w-4 h-4" />
+            Delete task
+          </button>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F]"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 1: TODAY VIEW (Due Today + Calm Overdue + Quick Capture)
+// ============================================================================
+function TodayView({
+  todayTasks,
+  overdueTasks,
+  lists,
+  listMap,
+  onToggleTask,
+  onOpenTask,
+  onDeleteTask,
+  onAddTasks,
+  onOpenCreateList,
+  onLoadDemoData,
+  onNavigateList,
+}) {
+  const [captureListId, setCaptureListId] = useState(lists[0]?.id || '');
+
+  useEffect(() => {
+    if (lists.length > 0 && (!captureListId || !lists.some((l) => l.id === captureListId))) {
+      setCaptureListId(lists[0].id);
+    }
+  }, [lists, captureListId]);
+
+  const todayFormatted = new Date().toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  });
+
+  return (
+    <div className="space-y-8">
+      <header>
+        <p className="text-xs font-semibold uppercase tracking-wider text-[#E05A47] mb-1">
+          {todayFormatted}
+        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">Today</h1>
+        <p className="text-sm text-[#5C5954] mt-1">
+          Focus on what’s due today without losing track of earlier items.
+        </p>
+      </header>
+
+      {/* Quick Capture into any list with Today's date */}
+      {lists.length > 0 && (
+        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-3 shadow-2xs space-y-2">
+          <TaskQuickAddInput
+            placeholder="Add a task for today (or paste multiple lines)..."
+            onAdd={(lines) => {
+              const targetId = captureListId || lists[0]?.id;
+              if (targetId) {
+                onAddTasks(targetId, lines, { due_date: getTodayLocalYYYYMMDD() });
+              }
+            }}
+          />
+          <div className="flex items-center justify-between px-2 pt-1 border-t border-[#F3F1EC] text-xs text-[#7A766F]">
+            <span>Saving to:</span>
+            <select
+              aria-label="Destination list for quick task"
+              value={captureListId}
+              onChange={(e) => setCaptureListId(e.target.value)}
+              className="font-semibold text-[#1C1B1A] bg-transparent focus:outline-none cursor-pointer"
+            >
+              {lists.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      {/* Calm Overdue Section */}
+      {overdueTasks.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-800">
+              Earlier ({overdueTasks.length})
+            </h2>
+            <span className="text-[11px] text-[#7A766F]">Ready whenever you are</span>
+          </div>
+          <div className="bg-white rounded-2xl border border-amber-200/80 divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+            {overdueTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                listBadge={listMap[task.list_id]}
+                onNavigateList={onNavigateList}
+                onToggle={() => onToggleTask(task)}
+                onOpen={() => onOpenTask(task)}
+                onDelete={() => onDeleteTask(task)}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Due Today Section */}
+      <section className="space-y-2.5">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954] px-1">
+          Due Today ({todayTasks.length})
+        </h2>
+
+        {todayTasks.length > 0 ? (
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+            {todayTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                listBadge={listMap[task.list_id]}
+                onNavigateList={onNavigateList}
+                onToggle={() => onToggleTask(task)}
+                onOpen={() => onOpenTask(task)}
+                onDelete={() => onDeleteTask(task)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-[#4D7C6F]/10 text-[#4D7C6F] flex items-center justify-center mx-auto">
+              <CheckCircle2 className="w-6 h-6" />
+            </div>
+            <div className="max-w-sm mx-auto space-y-1">
+              <h3 className="text-base font-semibold text-[#1C1B1A]">Your day is clear</h3>
+              <p className="text-sm text-[#5C5954]">
+                {lists.length === 0
+                  ? 'Create a personal list or load sample lists to get started.'
+                  : 'Nothing scheduled for today. Capture a task above or browse your lists.'}
+              </p>
+            </div>
+            {lists.length === 0 && (
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                <button
+                  onClick={onOpenCreateList}
+                  className="px-4 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold"
+                >
+                  Create your first list
+                </button>
+                <button
+                  onClick={onLoadDemoData}
+                  className="px-4 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-xs font-semibold"
+                >
+                  Load sample lists
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 2: MY LISTS GRID VIEW
+// ============================================================================
+function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoData }) {
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">My Lists</h1>
+          <p className="text-sm text-[#5C5954] mt-1">
+            Personal checklists for groceries, trips, projects, and everyday routines.
+          </p>
+        </div>
+        <button
+          onClick={onOpenCreateList}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-semibold shadow-2xs transition-colors shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New List</span>
+        </button>
+      </header>
+
+      {lists.length === 0 ? (
+        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-[#E05A47]/10 text-[#E05A47] flex items-center justify-center mx-auto">
+            <Layers className="w-6 h-6" />
+          </div>
+          <div className="max-w-md mx-auto space-y-1">
+            <h2 className="text-base font-semibold text-[#1C1B1A]">No lists yet</h2>
+            <p className="text-sm text-[#5C5954]">
+              Turn anything you need to do into a clean, lightweight checklist.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+            <button
+              onClick={onOpenCreateList}
+              className="px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-semibold"
+            >
+              Create a list
+            </button>
+            <button
+              onClick={onLoadDemoData}
+              className="px-4 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-sm font-semibold"
+            >
+              Load sample lists
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {lists.map((list) => {
+            const colorObj = LIST_COLORS.find((c) => c.id === list.color) || LIST_COLORS[0];
+            const IconComp = LIST_ICONS[list.icon] || Layers;
+            const listTasks = tasks.filter((t) => t.list_id === list.id);
+            const completedCount = listTasks.filter((t) => t.status === 'completed').length;
+            const totalCount = listTasks.length;
+            const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+            return (
+              <button
+                key={list.id}
+                onClick={() => onSelectList(list.id)}
+                className="text-left bg-white rounded-2xl border border-[#E6E2D8] hover:border-[#CFC9BC] p-5 flex flex-col justify-between gap-4 shadow-2xs transition-all group"
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center ${colorObj.bg} ${colorObj.text}`}
+                    >
+                      <IconComp className="w-5 h-5" />
+                    </span>
+                    <ChevronRight className="w-4 h-4 text-[#9A958C] group-hover:translate-x-0.5 transition-transform" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-bold text-[#1C1B1A] group-hover:text-[#E05A47] transition-colors">
+                      {list.title}
+                    </h2>
+                    {list.description && (
+                      <p className="text-xs text-[#5C5954] line-clamp-2 mt-0.5">
+                        {list.description}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5 pt-1">
+                  <div className="flex items-center justify-between text-xs text-[#7A766F]">
+                    <span>
+                      {completedCount} of {totalCount} done
+                    </span>
+                    <span className="font-semibold text-[#1C1B1A]">{pct}%</span>
+                  </div>
+                  <div className="h-1.5 w-full bg-[#F3F1EC] rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{ width: `${pct}%`, backgroundColor: colorObj.hex }}
+                    />
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============================================================================
+// VIEW 3: LIST DETAIL VIEW
+// ============================================================================
+function ListDetailView({
+  list,
+  tasks,
+  showCompleted,
+  onToggleShowCompleted,
+  isCelebrating,
+  onBack,
+  onUpdateList,
+  onDeleteList,
+  onAddTasks,
+  onToggleTask,
+  onOpenTask,
+  onDeleteTask,
+}) {
+  const [titleDraft, setTitleDraft] = useState(list.title);
+  const [descDraft, setDescDraft] = useState(list.description || '');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+
+  useEffect(() => {
+    setTitleDraft(list.title);
+    setDescDraft(list.description || '');
+    setConfirmDelete(false);
+  }, [list.id, list.title, list.description]);
+
+  const colorObj = LIST_COLORS.find((c) => c.id === list.color) || LIST_COLORS[0];
+  const IconComp = LIST_ICONS[list.icon] || Layers;
+
+  const activeTasks = tasks.filter((t) => t.status !== 'completed');
+  const completedTasks = tasks.filter((t) => t.status === 'completed');
+  const totalCount = tasks.length;
+  const pct = totalCount > 0 ? Math.round((completedTasks.length / totalCount) * 100) : 0;
+
+  const commitTitle = () => {
+    const trimmed = titleDraft.trim();
+    if (trimmed && trimmed !== list.title) {
+      onUpdateList({ title: trimmed });
+    } else {
+      setTitleDraft(list.title);
+    }
+  };
+
+  const commitDesc = () => {
+    const trimmed = descDraft.trim();
+    if (trimmed !== (list.description || '')) {
+      onUpdateList({ description: trimmed });
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Top Navigation & Delete Control */}
+      <div className="flex items-center justify-between">
+        <button
+          onClick={onBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C5954] hover:text-[#1C1B1A] py-1 px-2 -ml-2 rounded-lg"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>My Lists</span>
+        </button>
+
+        {!confirmDelete ? (
+          <button
+            onClick={() => setConfirmDelete(true)}
+            aria-label="Delete list"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-red-600 hover:bg-red-50 transition-colors"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Delete list</span>
+          </button>
+        ) : (
+          <div className="flex items-center gap-2 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl">
+            <span className="text-xs font-medium text-red-800">Delete this list?</span>
+            <button
+              onClick={onDeleteList}
+              className="text-xs font-bold text-red-700 hover:underline"
+            >
+              Yes, delete
+            </button>
+            <button
+              onClick={() => setConfirmDelete(false)}
+              className="text-xs text-[#5C5954] hover:underline ml-1"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* List Header Card */}
+      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 sm:p-6 shadow-2xs space-y-4">
+        <div className="flex items-start gap-3.5">
+          <div
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${colorObj.bg} ${colorObj.text}`}
+          >
+            <IconComp className="w-5 h-5" />
+          </div>
+          <div className="flex-1 min-w-0 space-y-1">
+            <input
+              type="text"
+              aria-label="List title"
+              value={titleDraft}
+              onChange={(e) => setTitleDraft(e.target.value)}
+              onBlur={commitTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              className="w-full text-xl sm:text-2xl font-bold text-[#1C1B1A] bg-transparent focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-0.5 -mx-2"
+            />
+            <input
+              type="text"
+              aria-label="List description"
+              value={descDraft}
+              onChange={(e) => setDescDraft(e.target.value)}
+              onBlur={commitDesc}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') e.currentTarget.blur();
+              }}
+              placeholder="Add a short description..."
+              className="w-full text-sm text-[#5C5954] placeholder-[#9A958C] bg-transparent focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-0.5 -mx-2"
+            />
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="space-y-1.5 pt-1">
+          <div className="flex items-center justify-between text-xs text-[#7A766F]">
+            <span>
+              {completedTasks.length} of {totalCount} completed
+            </span>
+            <span className="font-semibold text-[#1C1B1A]">{pct}%</span>
+          </div>
+          <div className="h-2 w-full bg-[#F3F1EC] rounded-full overflow-hidden">
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{ width: `${pct}%`, backgroundColor: colorObj.hex }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Subtle One-Time Celebration Banner */}
+      {isCelebrating && (
+        <div className="bg-[#4D7C6F]/10 border border-[#4D7C6F]/30 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-[#2C4C43]">
+          <Sparkles className="w-5 h-5 text-[#4D7C6F] shrink-0" />
+          <span className="font-medium">
+            Everything on <strong>{list.title}</strong> is checked off. Nicely done!
+          </span>
+        </div>
+      )}
+
+      {/* Persistent Quick-Add Task Bar */}
+      <div className="bg-white rounded-2xl border border-[#E6E2D8] px-4 py-2.5 shadow-2xs">
+        <TaskQuickAddInput
+          placeholder="Add a task (press Enter, or paste multiple lines)..."
+          onAdd={onAddTasks}
+        />
+      </div>
+
+      {/* Active Tasks */}
+      <section className="space-y-2">
+        {activeTasks.length > 0 ? (
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+            {activeTasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                onToggle={() => onToggleTask(task)}
+                onOpen={() => onOpenTask(task)}
+                onDelete={() => onDeleteTask(task)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center text-sm text-[#7A766F]">
+            {totalCount === 0
+              ? 'No tasks yet. Type above or paste a list of items to get started.'
+              : 'All tasks in this list are completed!'}
+          </div>
+        )}
+      </section>
+
+      {/* Collapsible Completed Tasks */}
+      {completedTasks.length > 0 && (
+        <section className="space-y-2 pt-2">
+          <button
+            type="button"
+            onClick={onToggleShowCompleted}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7A766F] hover:text-[#1C1B1A] px-1"
+          >
+            {showCompleted ? (
+              <ChevronDown className="w-4 h-4" />
+            ) : (
+              <ChevronRight className="w-4 h-4" />
+            )}
+            <span>Completed ({completedTasks.length})</span>
+          </button>
+
+          {showCompleted && (
+            <div className="bg-white/80 rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden">
+              {completedTasks.map((task) => (
+                <TaskRow
+                  key={task.id}
+                  task={task}
+                  onToggle={() => onToggleTask(task)}
+                  onOpen={() => onOpenTask(task)}
+                  onDelete={() => onDeleteTask(task)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
