@@ -2,7 +2,53 @@ This file provides guidance when working with code in this repository. The READM
 
 # Project Notes
 
-<!-- Documentation for this specific project goes here. This will include both an articulation of what this project aims to accomplish as well as technical details about how it works. This means explaining the purpose of the project as a whole along with an overview of the design choices. -->
+## Loop — Personal Checklists & Store Operations
+
+Loop is a personal checklist app (Today view, lists, task detail) with a Store Operations module
+(operational templates, isolated checklist runs, store-level issues/handoffs). All state lives in a
+single file, `src/App.tsx` (~6,900 lines). It runs fully offline in **Local Demo Mode** and gains
+cloud sync when Firebase credentials are provided.
+
+### Backend / sync modes
+
+- **Local Demo Mode (default):** all data is in-memory for the session. Activates when Firebase
+  credentials are absent or auth fails.
+- **Cloud mode:** set env vars `VITE_FIREBASE_CONFIG` (JSON string of the Firebase web config),
+  optional `VITE_FIREBASE_APP_ID` (defaults to `loop-mvp-default`), and optional
+  `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in anonymously when no token is given.
+- Personal data paths: `artifacts/{appId}/users/{uid}/lists|tasks|stores|runs|issues`.
+
+### Phase 2 — Sharing (implemented)
+
+- Lists can be shared by collaborator ID (the Firebase UID, copyable from the Share modal on any
+  list). Shared lists/tasks live in `artifacts/{appId}/sharedLists` and `artifacts/{appId}/sharedTasks`
+  with a `members: string[]` field (owner + collaborator UIDs); every task carries a copy of `members`
+  so per-document security rules work.
+- Sharing a personal list **migrates** it (same doc IDs) into the shared collections; removing the
+  last collaborator migrates it back. Shared docs are tagged `is_shared: true` and merged into the
+  same `lists`/`tasks` state arrays — views and derived data don't distinguish them.
+- All task/list write handlers route by `is_shared`. Tasks support `assignee_id` (member picker in
+  the task drawer, shown only for shared lists).
+- Requires the Firestore rules in `firestore.rules` to be pasted into the Firebase console.
+- In Local Demo Mode the Share modal shows the collaborator ID and an honest notice that live
+  sharing requires cloud sync.
+
+### Phase 3 — Personal templates & reminders (implemented)
+
+- `STARTER_PERSONAL_TEMPLATES` (top of App.tsx): six ready-to-use starter lists (daily checklist,
+  groceries, home reset, weekend trip, moving, side project). “Use template” in the Templates view
+  creates a real list + tasks, in both sync modes.
+- Reminders: tasks carry `remind_at` (ISO string), editable via the datetime-local input in the task
+  drawer (“Remind me”). Today view renders a Reminders section (next 5 upcoming, sorted, list-colored,
+  bell icon); task rows show a bell when a reminder is set. No push notifications yet — reminders
+  surface in-app only.
+
+### GitHub
+
+Repo: https://github.com/grimsage999/loop (private). Push from `/home/workspace/loop` on `main`.
+
+
+<!-- Documentation for this specific project goes here. -->
 
 ---
 

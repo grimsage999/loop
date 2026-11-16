@@ -15,6 +15,11 @@ import {
   deleteDoc,
   onSnapshot,
   writeBatch,
+  query,
+  where,
+  getDocs,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import {
   Sun,
@@ -58,6 +63,9 @@ import {
   CheckCheck,
   UserPlus,
   Flag,
+  Bell,
+  Users,
+  Copy,
 } from 'lucide-react';
 
 // ============================================================================
@@ -118,8 +126,138 @@ const LIST_ICONS = {
   book: BookOpen,
   briefcase: Briefcase,
 };
+// Shorten a user id for display (Phase 2 sharing)
+const shortUid = (uid) => {
+  if (!uid) return '';
+  if (uid.startsWith('local-')) return 'You (Local)';
+  return `User ${uid.slice(0, 6)}`;
+};
 
-// ============================================================================
+// Phase 3: Personal life & project starter templates ("Use template" creates a real list)
+const STARTER_PERSONAL_TEMPLATES = [
+  {
+    id: 'tpl-daily-personal',
+    title: 'Daily personal checklist',
+    category: 'Personal',
+    color: 'ochre',
+    icon: 'sun' in LIST_ICONS ? 'sun' : 'home',
+    description: 'A calm daily rhythm: body, space, and mind.',
+    tasks: [
+      'Make the bed',
+      'Drink a full glass of water',
+      '10 minutes of movement',
+      'Inbox zero sweep',
+      'Tidy one surface',
+      'Plan tomorrow before bed',
+    ],
+  },
+  {
+    id: 'tpl-grocery',
+    title: 'Grocery shopping',
+    category: 'Personal',
+    color: 'sage',
+    icon: 'shopping',
+    description: 'Full pantry sweep before heading to the store.',
+    tasks: [
+      'Check pantry staples',
+      'Check fridge & freezer',
+      'Plan 3 dinners for the week',
+      'Produce: greens, fruit, aromatics',
+      'Proteins for the week',
+      'Grains, pasta, rice',
+      'Dairy & alternatives',
+      'Coffee / tea / snacks',
+      'Household: paper goods, soap',
+      'Check budget before checkout',
+      'Bring reusable bags',
+      'Put cold items away first',
+    ],
+  },
+  {
+    id: 'tpl-home-reset',
+    title: 'Weekly home reset',
+    category: 'Personal',
+    color: 'cobalt',
+    icon: 'home',
+    description: 'One pass to bring the whole place back to baseline.',
+    tasks: [
+      'Change bed linens',
+      'Laundry: wash, dry, fold',
+      'Vacuum main rooms',
+      'Clean bathroom',
+      'Wipe kitchen surfaces & sink',
+      'Take out trash & recycling',
+      'Restock paper goods & soap',
+      'Clear the entryway',
+    ],
+  },
+  {
+    id: 'tpl-weekend-trip',
+    title: 'Weekend trip',
+    category: 'Personal',
+    color: 'plum',
+    icon: 'compass',
+    description: 'Pack light, leave nothing behind.',
+    tasks: [
+      'Confirm reservations & tickets',
+      'Check the weather',
+      'Charge phone, camera, power bank',
+      'Pack clothes for 2 days',
+      'Toiletries kit',
+      'Medications & vitamins',
+      'Wallet: ID, cards, cash',
+      'Snacks & water bottle',
+      'Download offline maps',
+      'Set an out-of-office reply',
+    ],
+  },
+  {
+    id: 'tpl-moving-prep',
+    title: 'Moving preparation',
+    category: 'Personal',
+    color: 'terracotta',
+    icon: 'home',
+    description: 'Six weeks of moving tasks in one list.',
+    tasks: [
+      'Set move-out / move-in dates',
+      'Book movers or rental truck',
+      'Start decluttering: donate pile',
+      'Order boxes & packing tape',
+      'Pack non-essentials first',
+      'Label boxes by room & priority',
+      'Schedule utility shutoff & setup',
+      'File change of address',
+      'Transfer internet service',
+      'Arrange time off from work',
+      'Confirm elevator / COI if needed',
+      'Pack an essentials night bag',
+      'Photograph meters & empty rooms',
+      'Deep clean or book cleaners',
+    ],
+  },
+  {
+    id: 'tpl-side-project',
+    title: 'Side-project launch',
+    category: 'Projects',
+    color: 'slate',
+    icon: 'rocket',
+    description: 'From rough idea to shipped, in order.',
+    tasks: [
+      'Write the one-sentence pitch',
+      'Define the core loop (smallest version)',
+      'Cut every feature not in the core loop',
+      'Sketch the key screens',
+      'Set up the repo & skeleton',
+      'Build the happy path end to end',
+      'Dogfood it yourself for a week',
+      'Fix the three most annoying things',
+      'Write the landing page copy',
+      'Make one shareable demo asset',
+      'Post it somewhere public',
+    ],
+  },
+];
+
 // STORE OPERATIONS: STARTER TEMPLATES & OUTCOME ENGINE
 // ============================================================================
 const STARTER_OPERATIONAL_TEMPLATES = [
@@ -1126,6 +1264,7 @@ export default function App() {
   const [activeDestination, setActiveDestination] = useState('today'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
   const [selectedListId, setSelectedListId] = useState(null);
   const [selectedTaskId, setSelectedTaskId] = useState(null);
+  const [shareModalListId, setShareModalListId] = useState(null);
   const [isCreateListOpen, setIsCreateListOpen] = useState(false);
   const [showCompletedTasks, setShowCompletedTasks] = useState(false);
 
@@ -1226,7 +1365,8 @@ export default function App() {
       (snapshot) => {
         const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         fetched.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
-        setLists(fetched);
+        // Preserve shared lists (Phase 2) which live in a separate subscription
+        setLists((prev) => [...fetched, ...prev.filter((l) => l.is_shared)]);
         listsLoaded = true;
         checkReady();
       },
@@ -1242,7 +1382,8 @@ export default function App() {
       (snapshot) => {
         const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         fetched.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
-        setTasks(fetched);
+        // Preserve shared tasks (Phase 2) which live in a separate subscription
+        setTasks((prev) => [...fetched, ...prev.filter((t) => t.is_shared)]);
         tasksLoaded = true;
         checkReady();
       },
@@ -1286,6 +1427,47 @@ export default function App() {
       },
       (err) => {
         console.error('Error syncing store issues:', err);
+      }
+    );
+    // Phase 2: Shared lists & tasks (cross-user collaboration)
+    const sharedListsQuery = query(
+      collection(db, 'artifacts', appId, 'sharedLists'),
+      where('members', 'array-contains', user.uid)
+    );
+    const sharedTasksQuery = query(
+      collection(db, 'artifacts', appId, 'sharedTasks'),
+      where('members', 'array-contains', user.uid)
+    );
+
+    const unsubSharedLists = onSnapshot(
+      sharedListsQuery,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+          is_shared: true,
+        }));
+        fetched.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+        setLists((prev) => [...prev.filter((l) => !l.is_shared), ...fetched]);
+      },
+      (err) => {
+        console.error('Error syncing shared lists:', err);
+      }
+    );
+
+    const unsubSharedTasks = onSnapshot(
+      sharedTasksQuery,
+      (snapshot) => {
+        const fetched = snapshot.docs.map((d) => ({
+          id: d.id,
+          ...d.data(),
+          is_shared: true,
+        }));
+        fetched.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+        setTasks((prev) => [...prev.filter((t) => !t.is_shared), ...fetched]);
+      },
+      (err) => {
+        console.error('Error syncing shared tasks:', err);
       }
     );
 
@@ -1384,14 +1566,86 @@ export default function App() {
     }
   };
 
+  // Phase 3: create a personal list from a starter template
+  const handleUsePersonalTemplate = async (tpl) => {
+    if (!user || !tpl) return;
+    const now = new Date().toISOString();
+    const newList = {
+      owner_id: user.uid,
+      title: tpl.title,
+      description: tpl.description || '',
+      color: tpl.color || 'terracotta',
+      icon: tpl.icon || 'layers',
+      created_at: now,
+      updated_at: now,
+    };
+
+    try {
+      let newId;
+      if (isLocalMode) {
+        newId = `local-list-${Date.now()}`;
+        setLists((prev) => [...prev, { id: newId, ...newList }]);
+        setTasks((prev) => [
+          ...prev,
+          ...tpl.tasks.map((title, idx) => ({
+            id: `local-task-${Date.now()}-${idx}`,
+            list_id: newId,
+            title,
+            notes: '',
+            status: 'active',
+            assignee_id: null,
+            due_date: null,
+            due_at: null,
+            position: (idx + 1) * 1000,
+            completed_at: null,
+            created_at: now,
+            updated_at: now,
+          })),
+        ]);
+      } else {
+        const listsCol = collection(db, 'artifacts', appId, 'users', user.uid, 'lists');
+        const ref = await addDoc(listsCol, newList);
+        newId = ref.id;
+        const batch = writeBatch(db);
+        const tasksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'tasks');
+        tpl.tasks.forEach((title, idx) => {
+          batch.set(doc(tasksCol), {
+            list_id: newId,
+            title,
+            notes: '',
+            status: 'active',
+            assignee_id: null,
+            due_date: null,
+            due_at: null,
+            position: (idx + 1) * 1000,
+            completed_at: null,
+            created_at: now,
+            updated_at: now,
+          });
+        });
+        await batch.commit();
+      }
+      setSelectedListId(newId);
+      setActiveDestination('list-detail');
+      showToast(`Created "${newList.title}" from template`);
+    } catch (err) {
+      console.error('Failed to create list from template:', err);
+      showToast('Could not create list from template.', { type: 'error' });
+    }
+  };
+
   const handleUpdateList = async (listId, updates) => {
     if (!user || !listId) return;
+    const target = lists.find((l) => l.id === listId);
+    if (!target) return;
     const now = new Date().toISOString();
     const payload = { ...updates, updated_at: now };
 
     try {
       if (isLocalMode) {
         setLists((prev) => prev.map((l) => (l.id === listId ? { ...l, ...payload } : l)));
+      } else if (target.is_shared) {
+        await updateDoc(doc(db, 'artifacts', appId, 'sharedLists', listId), payload);
       } else {
         await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', listId), payload);
       }
@@ -1413,9 +1667,17 @@ export default function App() {
         setTasks((prev) => prev.filter((t) => t.list_id !== listId));
       } else {
         const batch = writeBatch(db);
-        batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', listId));
+        if (targetList.is_shared) {
+          batch.delete(doc(db, 'artifacts', appId, 'sharedLists', listId));
+        } else {
+          batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', listId));
+        }
         listTasks.forEach((t) => {
-          batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', t.id));
+          if (t.is_shared) {
+            batch.delete(doc(db, 'artifacts', appId, 'sharedTasks', t.id));
+          } else {
+            batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', t.id));
+          }
         });
         await batch.commit();
       }
@@ -1433,10 +1695,18 @@ export default function App() {
           } else {
             const batch = writeBatch(db);
             const { id: lId, ...lData } = targetList;
-            batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', lId), lData);
+            if (targetList.is_shared) {
+              batch.set(doc(db, 'artifacts', appId, 'sharedLists', lId), lData);
+            } else {
+              batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', lId), lData);
+            }
             listTasks.forEach((t) => {
               const { id: tId, ...tData } = t;
-              batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData);
+              if (t.is_shared) {
+                batch.set(doc(db, 'artifacts', appId, 'sharedTasks', tId), tData);
+              } else {
+                batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData);
+              }
             });
             await batch.commit();
           }
@@ -1472,6 +1742,7 @@ export default function App() {
         due_at: extraFields.due_at || null,
         position: nextPos,
         completed_at: null,
+        remind_at: null,
         created_at: now,
         updated_at: now,
       };
@@ -1487,11 +1758,23 @@ export default function App() {
         }));
         setTasks((prev) => [...prev, ...withIds]);
       } else {
+        const targetList = lists.find((l) => l.id === listId);
         const batch = writeBatch(db);
-        const tasksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'tasks');
-        newTaskItems.forEach((item) => {
-          batch.set(doc(tasksCol), item);
-        });
+        if (targetList && targetList.is_shared) {
+          const sharedCol = collection(db, 'artifacts', appId, 'sharedTasks');
+          newTaskItems.forEach((item) => {
+            batch.set(doc(sharedCol), {
+              ...item,
+              is_shared: true,
+              members: targetList.members || [],
+            });
+          });
+        } else {
+          const tasksCol = collection(db, 'artifacts', appId, 'users', user.uid, 'tasks');
+          newTaskItems.forEach((item) => {
+            batch.set(doc(tasksCol), item);
+          });
+        }
         await batch.commit();
       }
       if (cleaned.length > 1) {
@@ -1508,12 +1791,15 @@ export default function App() {
 
   const handleUpdateTask = async (taskId, updates) => {
     if (!user || !taskId) return;
+    const target = tasks.find((t) => t.id === taskId);
     const now = new Date().toISOString();
     const payload = { ...updates, updated_at: now };
 
     try {
       if (isLocalMode) {
         setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, ...payload } : t)));
+      } else if (target && target.is_shared) {
+        await updateDoc(doc(db, 'artifacts', appId, 'sharedTasks', taskId), payload);
       } else {
         await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', taskId), payload);
       }
@@ -1537,6 +1823,8 @@ export default function App() {
     try {
       if (isLocalMode) {
         setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, ...updates } : t)));
+      } else if (task.is_shared) {
+        await updateDoc(doc(db, 'artifacts', appId, 'sharedTasks', task.id), updates);
       } else {
         await updateDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', task.id), updates);
       }
@@ -1576,6 +1864,8 @@ export default function App() {
     try {
       if (isLocalMode) {
         setTasks((prev) => prev.filter((t) => t.id !== task.id));
+      } else if (task.is_shared) {
+        await deleteDoc(doc(db, 'artifacts', appId, 'sharedTasks', task.id));
       } else {
         await deleteDoc(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', task.id));
       }
@@ -1587,7 +1877,12 @@ export default function App() {
             setTasks((prev) => [...prev, task]);
           } else {
             await writeBatch(db)
-              .set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData)
+              .set(
+                task.is_shared
+                  ? doc(db, 'artifacts', appId, 'sharedTasks', tId)
+                  : doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId),
+                tData
+              )
               .commit();
           }
         },
@@ -1597,8 +1892,133 @@ export default function App() {
       showToast('Could not delete task.', { type: 'error' });
     }
   };
+  // 3A2. SHARING (Phase 2): migrate lists between personal and shared collections
+  // ==========================================================================
+  const migrateListToShared = async (listId, memberUids) => {
+    const now = new Date().toISOString();
+    const list = lists.find((l) => l.id === listId);
+    if (!list) throw new Error('List not found');
+    const listTasks = tasks.filter((t) => t.list_id === listId);
+    const batch = writeBatch(db);
+    const { id: lId, ...listData } = list;
+    batch.set(doc(db, 'artifacts', appId, 'sharedLists', lId), {
+      ...listData,
+      is_shared: true,
+      members: memberUids,
+      updated_at: now,
+    });
+    listTasks.forEach((t) => {
+      const { id: tId, ...tData } = t;
+      batch.set(doc(db, 'artifacts', appId, 'sharedTasks', tId), {
+        ...tData,
+        is_shared: true,
+        members: memberUids,
+      });
+      batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId));
+    });
+    batch.delete(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', lId));
+    await batch.commit();
+  };
+
+  const migrateListToPersonal = async (listId) => {
+    const now = new Date().toISOString();
+    const list = lists.find((l) => l.id === listId);
+    if (!list) throw new Error('List not found');
+    const listTasks = tasks.filter((t) => t.list_id === listId);
+    const batch = writeBatch(db);
+    const { id: lId, is_shared: _dropShared, members: _dropMembers, ...listData } = list;
+    batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'lists', lId), {
+      ...listData,
+      updated_at: now,
+    });
+    listTasks.forEach((t) => {
+      const { id: tId, is_shared: _dropT, members: _dropTM, ...tData } = t;
+      batch.set(doc(db, 'artifacts', appId, 'users', user.uid, 'tasks', tId), tData);
+      batch.delete(doc(db, 'artifacts', appId, 'sharedTasks', tId));
+    });
+    batch.delete(doc(db, 'artifacts', appId, 'sharedLists', lId));
+    await batch.commit();
+  };
+
+  const handleAddShareMember = async (listId, memberUid) => {
+    if (!user || !listId) return;
+    const uid = (memberUid || '').trim();
+    const list = lists.find((l) => l.id === listId);
+    if (!list || !uid) return;
+    if (uid === user.uid || (list.members || []).includes(uid)) {
+      showToast('That collaborator already has access.');
+      return;
+    }
+
+    try {
+      if (isLocalMode) {
+        showToast('Sharing needs cloud sync. Connect Firebase to enable multi-user lists.', {
+          type: 'error',
+        });
+        return;
+      }
+      if (list.is_shared) {
+        const nextMembers = [...(list.members || []), uid];
+        await updateDoc(doc(db, 'artifacts', appId, 'sharedLists', listId), {
+          members: arrayUnion(uid),
+          updated_at: new Date().toISOString(),
+        });
+        const listTasks = tasks.filter((t) => t.list_id === listId && t.is_shared);
+        if (listTasks.length > 0) {
+          const batch = writeBatch(db);
+          listTasks.forEach((t) => {
+            batch.update(doc(db, 'artifacts', appId, 'sharedTasks', t.id), {
+              members: nextMembers,
+            });
+          });
+          await batch.commit();
+        }
+      } else {
+        await migrateListToShared(listId, [user.uid, uid]);
+      }
+      showToast(`Shared "${list.title}" with ${shortUid(uid)}`);
+    } catch (err) {
+      console.error('Failed to share list:', err);
+      showToast('Could not share this list. Check Firestore rules.', { type: 'error' });
+    }
+  };
+
+  const handleRemoveShareMember = async (listId, memberUid) => {
+    if (!user || !listId) return;
+    const list = lists.find((l) => l.id === listId);
+    if (!list || !list.is_shared) return;
+
+    try {
+      const remaining = (list.members || []).filter((m) => m !== memberUid);
+      if (remaining.length <= 1) {
+        await migrateListToPersonal(listId);
+        showToast('Sharing turned off. List moved back to your lists.');
+      } else {
+        await updateDoc(doc(db, 'artifacts', appId, 'sharedLists', listId), {
+          members: arrayRemove(memberUid),
+          updated_at: new Date().toISOString(),
+        });
+        const listTasks = tasks.filter((t) => t.list_id === listId && t.is_shared);
+        if (listTasks.length > 0) {
+          const batch = writeBatch(db);
+          listTasks.forEach((t) => {
+            batch.update(doc(db, 'artifacts', appId, 'sharedTasks', t.id), {
+              members: remaining,
+            });
+          });
+          await batch.commit();
+        }
+        showToast('Collaborator removed.');
+      }
+    } catch (err) {
+      console.error('Failed to remove collaborator:', err);
+      showToast('Could not remove collaborator.', { type: 'error' });
+    }
+  };
 
   // ==========================================================================
+  // 3B. STORE OPERATIONS MUTATIONS (Stores, Runs, Responses, Issues, Handoffs)
+  // ==========================================================================  // ==========================================================================
   // 3B. STORE OPERATIONS MUTATIONS (Stores, Runs, Responses, Issues, Handoffs)
   // ==========================================================================
   const handleLoadStoreDemo = async () => {
@@ -2330,6 +2750,15 @@ export default function App() {
     return map;
   }, [lists]);
 
+  const reminderTasks = useMemo(
+    () =>
+      tasks
+        .filter((t) => t.status !== 'completed' && t.remind_at)
+        .sort((a, b) => (a.remind_at || '').localeCompare(b.remind_at || ''))
+        .slice(0, 5),
+    [tasks]
+  );
+
   const activeStore = useMemo(
     () => stores.find((s) => s.id === selectedStoreId) || stores[0] || null,
     [stores, selectedStoreId]
@@ -2573,6 +3002,7 @@ export default function App() {
                 <TodayView
                   todayTasks={todayTasks}
                   overdueTasks={overdueTasks}
+                  reminderTasks={reminderTasks}
                   lists={lists}
                   listMap={listMap}
                   onToggleTask={handleToggleTaskStatus}
@@ -2619,6 +3049,7 @@ export default function App() {
                   onToggleTask={handleToggleTaskStatus}
                   onOpenTask={(t) => setSelectedTaskId(t.id)}
                   onDeleteTask={handleDeleteTask}
+                  onOpenShare={() => setShareModalListId(activeList.id)}
                   onToast={showToast}
                 />
               )}
@@ -2650,6 +3081,7 @@ export default function App() {
                   onOpenCreateList={() => setIsCreateListOpen(true)}
                   onLoadDemoData={handleLoadDemoData}
                   hasLists={lists.length > 0}
+                  onUseTemplate={handleUsePersonalTemplate}
                 />
               )}
 
@@ -2821,6 +3253,22 @@ export default function App() {
         />
       )}
 
+      {shareModalListId &&
+        (() => {
+            const shareList = lists.find((l) => l.id === shareModalListId);
+            if (!shareList) return null;
+            return (
+              <ShareListModal
+                list={shareList}
+                currentUserUid={user ? user.uid : ''}
+                isLocalMode={isLocalMode}
+                onClose={() => setShareModalListId(null)}
+                onAddMember={(uid) => handleAddShareMember(shareModalListId, uid)}
+                onRemoveMember={(uid) => handleRemoveShareMember(shareModalListId, uid)}
+              />
+            );
+        })()}
+
       {/* ==================================================================== */}
       {/* TASK DETAIL SLIDE-OVER PANEL                                         */}
       {/* ==================================================================== */}
@@ -2828,6 +3276,7 @@ export default function App() {
         <TaskDetailDrawer
           task={selectedTask}
           list={listMap[selectedTask.list_id]}
+          userUid={user ? user.uid : ''}
           onClose={() => setSelectedTaskId(null)}
           onUpdate={(updates) => handleUpdateTask(selectedTask.id, updates)}
           onToggleComplete={() => handleToggleTaskStatus(selectedTask)}
@@ -2894,17 +3343,9 @@ function TemplatesPlaceholderView({
   onOpenCreateList,
   onLoadDemoData,
   hasLists,
+  onUseTemplate,
 }) {
   const [previewTpl, setPreviewTpl] = useState(null);
-
-  const starterPreviews = [
-    { title: 'Daily personal checklist', count: 6, category: 'Personal · Phase 3' },
-    { title: 'Grocery shopping', count: 12, category: 'Personal · Phase 3' },
-    { title: 'Weekly home reset', count: 8, category: 'Personal · Phase 3' },
-    { title: 'Weekend trip', count: 10, category: 'Personal · Phase 3' },
-    { title: 'Moving preparation', count: 14, category: 'Personal · Phase 3' },
-    { title: 'Side-project launch', count: 11, category: 'Projects · Phase 3' },
-  ];
 
   return (
     <div className="space-y-8">
@@ -2971,33 +3412,36 @@ function TemplatesPlaceholderView({
         </div>
       </section>
 
-      {/* Personal Life Templates (Scheduled for Phase 3) */}
+      {/* Personal Life Templates (Phase 3: active) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
             Personal Life & Projects
           </h2>
           <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F3F1EC] text-[#5C5954]">
-            Custom copies in Phase 3
+            Creates a real list
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 opacity-85">
-          {starterPreviews.map((tpl) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {STARTER_PERSONAL_TEMPLATES.map((tpl) => (
             <div
-              key={tpl.title}
-              className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex items-center justify-between"
+              key={tpl.id}
+              className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex items-center justify-between gap-3"
             >
-              <div>
+              <div className="min-w-0">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
                   {tpl.category}
                 </span>
                 <h3 className="text-sm font-semibold text-[#1C1B1A] mt-0.5">{tpl.title}</h3>
-                <p className="text-xs text-[#7A766F] mt-0.5">{tpl.count} starter tasks</p>
+                <p className="text-xs text-[#7A766F] mt-0.5">{tpl.tasks.length} starter tasks</p>
               </div>
-              <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#F3F1EC] text-[#7A766F]">
-                Phase 3
-              </span>
+              <button
+                onClick={() => onUseTemplate(tpl)}
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+              >
+                Use template
+              </button>
             </div>
           ))}
         </div>
@@ -5391,6 +5835,9 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
               aria-label="Has notes"
             />
           )}
+          {task.remind_at && !isCompleted && (
+            <Bell className="w-3.5 h-3.5 text-[#D98A2B] shrink-0" aria-label="Has a reminder set" />
+          )}
         </div>
 
         {/* Restrained Metadata (List chip in Today view + Due date) */}
@@ -5435,6 +5882,182 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
       >
         <Trash2 className="w-4 h-4" />
       </button>
+    </div>
+  );
+}
+
+// ============================================================================
+// COMPONENT: SHARE LIST MODAL (Phase 2)
+// ============================================================================
+function ShareListModal({
+  list,
+  currentUserUid,
+  isLocalMode,
+  onClose,
+  onAddMember,
+  onRemoveMember,
+}) {
+  const [uidDraft, setUidDraft] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const members = list.is_shared ? list.members || [currentUserUid] : [currentUserUid];
+  const isOwner = !list.owner_id || list.owner_id === currentUserUid;
+
+  const copyId = async () => {
+    try {
+      await navigator.clipboard.writeText(currentUserUid || '');
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch (err) {
+      console.error('Clipboard unavailable:', err);
+    }
+  };
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!uidDraft.trim() || busy) return;
+    setBusy(true);
+    await onAddMember(uidDraft);
+    setBusy(false);
+    setUidDraft('');
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-list-title"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[1px] p-0 sm:p-4"
+    >
+      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+        <div className="flex items-center justify-between">
+          <h2 id="share-list-title" className="text-lg font-bold text-[#1C1B1A]">
+            Share list
+          </h2>
+          <button
+            onClick={onClose}
+            aria-label="Close sharing panel"
+            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {isLocalMode && (
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs text-amber-900">
+            <p className="font-semibold mb-1">Sharing needs cloud sync</p>
+            <p>
+              Your collaborator ID is below, but live sharing activates once Firebase credentials
+              are configured &mdash; collaborators read each other&rsquo;s changes from the cloud
+              database.
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-2">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+            Your collaborator ID
+          </p>
+          <div className="flex items-center gap-2">
+            <code className="flex-1 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] text-[#1C1B1A] break-all min-w-0">
+              {currentUserUid}
+            </code>
+            <button
+              type="button"
+              onClick={copyId}
+              className="shrink-0 px-3 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F] flex items-center gap-1.5"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+
+        {!isLocalMode && (
+          <>
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                Collaborators
+              </p>
+              {members.map((uid) => (
+                <div
+                  key={uid}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8]"
+                >
+                  <div className="min-w-0">
+                    <span className="text-xs font-semibold text-[#1C1B1A]">
+                      {uid === currentUserUid ? 'You' : shortUid(uid)}
+                    </span>
+                    <span className="text-[10px] text-[#9A958C] ml-2 font-mono break-all">
+                      {uid}
+                    </span>
+                  </div>
+                  {uid === currentUserUid ? (
+                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                      Owner
+                    </span>
+                  ) : isOwner ? (
+                    <button
+                      type="button"
+                      onClick={() => onRemoveMember(uid)}
+                      className="shrink-0 text-xs font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded-lg"
+                    >
+                      Remove
+                    </button>
+                  ) : (
+                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                      Can edit
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {isOwner && (
+              <form onSubmit={submit} className="space-y-2">
+                <label
+                  htmlFor="collab-uid"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]"
+                >
+                  Add collaborator by ID
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="collab-uid"
+                    type="text"
+                    value={uidDraft}
+                    onChange={(e) => setUidDraft(e.target.value)}
+                    placeholder="Paste their collaborator ID"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={!uidDraft.trim() || busy}
+                    className="shrink-0 px-4 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    Add
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#9A958C]">
+                  Collaborators can view and edit every task on this list.
+                </p>
+              </form>
+            )}
+          </>
+        )}
+
+        <div className="pt-1 flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F]"
+          >
+            Done
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
@@ -5573,9 +6196,16 @@ function CreateListModal({ onClose, onCreate }) {
 // ============================================================================
 // COMPONENT: TASK DETAIL DRAWER / PANEL
 // ============================================================================
-function TaskDetailDrawer({ task, list, onClose, onUpdate, onToggleComplete, onDelete }) {
+const toLocalInputValue = (iso) => {
+  if (!iso) return '';
+  const dt = new Date(iso);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
+};
+function TaskDetailDrawer({ task, list, userUid, onClose, onUpdate, onToggleComplete, onDelete }) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes || '');
+  const [remindDraft, setRemindDraft] = useState(toLocalInputValue(task.remind_at));
 
   // Extract local date and optional time from task.due_date or task.due_at
   const initialDate = useMemo(() => {
@@ -5608,6 +6238,7 @@ function TaskDetailDrawer({ task, list, onClose, onUpdate, onToggleComplete, onD
     setNotes(task.notes || '');
     setDateInput(initialDate);
     setTimeInput(initialTime);
+    setRemindDraft(toLocalInputValue(task.remind_at));
   }, [task.id, task.title, task.notes, initialDate, initialTime]);
 
   const handleSaveTitle = () => {
@@ -5798,18 +6429,48 @@ function TaskDetailDrawer({ task, list, onClose, onUpdate, onToggleComplete, onD
             </div>
           </div>
 
-          {/* Phase 2 & Phase 3 Scope Indicators (Transparent, non-misleading) */}
+          {/* Phase 2: assignment on shared lists | Phase 3: reminders */}
           <div className="pt-2 border-t border-[#F0EDE6] space-y-2.5">
-            <div className="flex items-center justify-between text-xs py-1">
-              <span className="text-[#7A766F]">Assignee</span>
-              <span className="font-medium text-[#5C5954]">Anyone (Sharing in Phase 2)</span>
-            </div>
-            <div className="flex items-center justify-between text-xs py-1">
-              <span className="text-[#7A766F] flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5" />
-                Reminders
+            <div className="flex items-center justify-between text-xs py-1 gap-2">
+              <span className="text-[#7A766F] flex items-center gap-1.5 shrink-0">
+                <UserCheck className="w-3.5 h-3.5" />
+                Assignee
               </span>
-              <span className="font-medium text-[#7A766F]">Available in Phase 3</span>
+              {list && list.is_shared ? (
+                <select
+                  aria-label="Task assignee"
+                  value={task.assignee_id || ''}
+                  onChange={(e) => onUpdate({ assignee_id: e.target.value || null })}
+                  className="px-2 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none max-w-[60%] truncate"
+                >
+                  <option value="">Unassigned</option>
+                  {(list.members || []).map((uid) => (
+                    <option key={uid} value={uid}>
+                      {uid === userUid ? 'You' : `Collaborator ${shortUid(uid)}`}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="font-medium text-[#5C5954]">Just you</span>
+              )}
+            </div>
+            <div className="flex items-center justify-between text-xs py-1 gap-2">
+              <span className="text-[#7A766F] flex items-center gap-1.5 shrink-0">
+                <Bell className="w-3.5 h-3.5" />
+                Remind me
+              </span>
+              <input
+                type="datetime-local"
+                aria-label="Reminder date and time"
+                value={remindDraft}
+                onChange={(e) => {
+                  setRemindDraft(e.target.value);
+                  onUpdate({
+                    remind_at: e.target.value ? new Date(e.target.value).toISOString() : null,
+                  });
+                }}
+                className="px-2 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              />
             </div>
           </div>
         </div>
@@ -5844,6 +6505,7 @@ function TaskDetailDrawer({ task, list, onClose, onUpdate, onToggleComplete, onD
 function TodayView({
   todayTasks,
   overdueTasks,
+  reminderTasks,
   lists,
   listMap,
   onToggleTask,
@@ -5908,6 +6570,55 @@ function TodayView({
             </select>
           </div>
         </div>
+      )}
+
+      {/* Reminders (Phase 3) */}
+      {reminderTasks.length > 0 && (
+        <section className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A766F] flex items-center gap-1.5">
+              <Bell className="w-3.5 h-3.5 text-[#D98A2B]" />
+              Reminders ({reminderTasks.length})
+            </h2>
+            <span className="text-[11px] text-[#9A958C]">Next up</span>
+          </div>
+          <div className="bg-white rounded-2xl border border-[#E6E2D8] shadow-2xs overflow-hidden divide-y divide-[#F0EDE6]">
+            {reminderTasks.map((t) => {
+              const remindDt = new Date(t.remind_at);
+              const when = remindDt.toLocaleString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              });
+              const isPast = t.remind_at < new Date().toISOString();
+              return (
+                <div key={t.id} className="flex items-center gap-3 px-4 py-3">
+                  <Bell className="w-4 h-4 text-[#D98A2B] shrink-0" />
+                  <button
+                    type="button"
+                    onClick={() => onOpenTask(t)}
+                    className="flex-1 min-w-0 text-left focus:outline-none focus-visible:underline"
+                  >
+                    <span className="text-sm font-medium text-[#1C1B1A] truncate block">
+                      {t.title}
+                    </span>
+                    {listMap[t.list_id] && (
+                      <span className="text-[11px] text-[#9A958C]">{listMap[t.list_id].title}</span>
+                    )}
+                  </button>
+                  <span
+                    className={`text-[11px] font-semibold whitespace-nowrap ${
+                      isPast ? 'text-amber-700' : 'text-[#5C5954]'
+                    }`}
+                  >
+                    {when}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* Calm Overdue Section */}
@@ -6115,6 +6826,7 @@ function ListDetailView({
   onToggleTask,
   onOpenTask,
   onDeleteTask,
+  onOpenShare,
 }) {
   const [titleDraft, setTitleDraft] = useState(list.title);
   const [descDraft, setDescDraft] = useState(list.description || '');
@@ -6163,14 +6875,25 @@ function ListDetailView({
         </button>
 
         {!confirmDelete ? (
-          <button
-            onClick={() => setConfirmDelete(true)}
-            aria-label="Delete list"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-red-600 hover:bg-red-50 transition-colors"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            <span>Delete list</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {onOpenShare && (
+              <button
+                onClick={onOpenShare}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-[#1C1B1A] hover:bg-[#F3F1EC] transition-colors"
+              >
+                <Users className="w-3.5 h-3.5" />
+                <span>{list.is_shared ? `Shared (${(list.members || []).length})` : 'Share'}</span>
+              </button>
+            )}
+            <button
+              onClick={() => setConfirmDelete(true)}
+              aria-label="Delete list"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-red-600 hover:bg-red-50 transition-colors"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>Delete list</span>
+            </button>
+          </div>
         ) : (
           <div className="flex items-center gap-2 bg-red-50 border border-red-200 px-3 py-1.5 rounded-xl">
             <span className="text-xs font-medium text-red-800">Delete this list?</span>
