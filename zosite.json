@@ -1,0 +1,15 @@
+{
+  "name": "loop",
+  "local_port": 55994,
+  "entrypoint": "bun run dev",
+  "publish": {
+    "label": "loop",
+    "type": "http",
+    "entrypoint": "bun run prod",
+    "published_port": 52693,
+    "env": {
+      "NODE_ENV": "production",
+      "ZO_CLIENT_IDENTITY_TOKEN": "none"
+    }
+  }
+}
