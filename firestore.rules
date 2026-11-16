@@ -72,7 +72,8 @@ service cloud.firestore {
       // Any authenticated user may create a store they will own (creator seeds
       // their own owner membership document in the same batch).
       allow create: if signedIn()
-        && request.resource.data.created_by == request.auth.uid;
+        && request.resource.data.created_by == request.auth.uid
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role == 'owner';
 
       allow read: if signedIn()
         && exists(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid));
@@ -96,11 +97,12 @@ service cloud.firestore {
             // Creator seeding the first owner seat
             (request.resource.data.role == 'owner'
               && request.resource.data.added_by == request.auth.uid
-              && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)).data.created_by == request.auth.uid)
+              && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)).data.created_by == request.auth.uid)
             ||
             // Owner assigning a seat below owner (owner-only: managers gain
             // seats via the invitation flow they can mint, not direct grants)
-            (get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role == 'owner'
+            (exists(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid))
+              && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role == 'owner'
               && request.resource.data.role in ['manager', 'team']
               && request.resource.data.added_by == request.auth.uid)
           );
@@ -112,8 +114,8 @@ service cloud.firestore {
         allow create: if signedIn()
           && memberUid == request.auth.uid
           && request.resource.data.role == 'team'
-          && request.resource.data.added_by == request.auth.uid
           && exists(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token))
+          && request.resource.data.added_by == get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.created_by
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.store_id == storeId
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.status == 'pending'
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.expires_at > request.time.toMillis();
@@ -147,12 +149,23 @@ service cloud.firestore {
       allow create: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && request.resource.data.created_by == request.auth.uid
         && request.resource.data.store_id == storeId
-        && request.resource.data.status == 'active';
+        && request.resource.data.status in ['active', 'in_progress'];
 
       // Run-level writes (status transitions, submission outcome) are
       // owner/manager only. Item-level answers live in the responses
       // subcollection below so a team member never needs run-doc writes.
-      allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
+      allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        // A member may submit their own active run, but only by changing
+        // submission fields — no template, response, or history tampering.
+        || (
+          signedIn()
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
+          && resource.data.status in ['active', 'in_progress']
+          && request.resource.data.status == 'submitted'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['status', 'submitted_at', 'submitted_by', 'submitted_by_name', 'outcome']
+          )
+        );
       allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
 
       match /responses/{itemId} {
@@ -184,11 +197,14 @@ service cloud.firestore {
       allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && (
           // Acknowledgment / assignment / note updates: any member.
-          request.resource.data.status == resource.data.status
+          // ('Seen' moves open -> in_progress without resolving anything.)
+          (resource.data.status == 'open' && request.resource.data.status == 'in_progress')
+          || request.resource.data.status == resource.data.status
           // Resolution: requires an attributed note.
           || (
             request.resource.data.status == 'resolved'
             && resource.data.status != 'resolved'
+            && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
             && request.resource.data.resolved_note is string
             && request.resource.data.resolved_note != ''
             && request.resource.data.resolved_at is number
@@ -234,6 +250,26 @@ service cloud.firestore {
       allow update, delete: if signedIn()
         && resource.data.status == 'pending'
         && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
+    }
+    // Read mirror for "my stores" listing. Derived from the per-store
+    // membership doc; role must always match the real membership.
+    match /artifacts/{appId}/storeMembers/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+
+      allow create: if signedIn()
+        && (request.resource.data.uid == request.auth.uid
+            || get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(request.resource.data.store_id)/members/$(request.auth.uid)).data.role in ['owner', 'manager'])
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(request.resource.data.store_id)/members/$(request.resource.data.uid)).data.role == request.resource.data.role;
+
+      allow update: if signedIn()
+        && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(request.auth.uid)).data.role == 'owner'
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.store_id == resource.data.store_id
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(resource.data.uid)).data.role == request.resource.data.role;
+
+      allow delete: if signedIn()
+        && (resource.data.uid == request.auth.uid
+            || get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(request.auth.uid)).data.role in ['owner', 'manager']);
     }
   }
 }

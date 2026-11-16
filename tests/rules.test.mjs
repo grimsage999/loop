@@ -21,38 +21,53 @@ import {
 let testEnv;
 const APP = 'loop-test-app';
 
-const authed = (uid) => testEnv.authenticatedContext(uid).firestore();
-const unauthed = () => testEnv.unauthenticatedContext().firestore();
+const _fsCache = new Map();
+function authed(uid) {
+  if (!_fsCache.has(uid)) _fsCache.set(uid, testEnv.authenticatedContext(uid).firestore());
+  return _fsCache.get(uid);
+}
+function unauthed() {
+  if (!_fsCache.has('__unauthed')) _fsCache.set('__unauthed', testEnv.unauthenticatedContext().firestore());
+  return _fsCache.get('__unauthed');
+}
 const P = (path) => `artifacts/${APP}/${path}`;
 
 async function seedStore(opts = {}) {
   const ownerId = opts.ownerId || 'owner-1';
   const sid = opts.storeId;
-  await assertSucceeds(
-    setDoc(doc(authed(ownerId), P(`stores/${sid}`)), {
-      name: opts.name || 'Store', code: opts.code || 'ST', timezone: 'America/New_York',
-      owner_id: ownerId, created_at: Date.now(), created_by: ownerId,
-    })
-  );
-  await assertSucceeds(
-    setDoc(doc(authed(ownerId), P(`stores/${sid}/members/${ownerId}`)), {
-      role: 'owner', added_by: ownerId, joined_at: Date.now(),
-    })
-  );
+  // Store + owner seat + mirror must be created atomically (rules require it).
+  const ownerBatch = writeBatch(authed(ownerId));
+  ownerBatch.set(doc(authed(ownerId), P(`stores/${sid}`)), {
+    name: opts.name || 'Store', code: opts.code || 'ST', timezone: 'America/New_York',
+    owner_id: ownerId, created_at: Date.now(), created_by: ownerId,
+  });
+  ownerBatch.set(doc(authed(ownerId), P(`stores/${sid}/members/${ownerId}`)), {
+    role: 'owner', added_by: ownerId, joined_at: Date.now(),
+  });
+  ownerBatch.set(doc(authed(ownerId), P(`storeMembers/${sid}_${ownerId}`)), {
+    store_id: sid, uid: ownerId, role: 'owner',
+  });
+  await assertSucceeds(ownerBatch.commit());
   if (opts.managerId) {
-    await assertSucceeds(
-      setDoc(doc(authed(ownerId), P(`stores/${sid}/members/${opts.managerId}`)), {
-        role: 'manager', added_by: ownerId, joined_at: Date.now(),
-      })
-    );
+    const batch = writeBatch(authed(ownerId));
+    batch.set(doc(authed(ownerId), P(`stores/${sid}/members/${opts.managerId}`)), {
+      role: 'manager', added_by: ownerId, joined_at: Date.now(),
+    });
+    batch.set(doc(authed(ownerId), P(`storeMembers/${sid}_${opts.managerId}`)), {
+      store_id: sid, uid: opts.managerId, role: 'manager',
+    });
+    await assertSucceeds(batch.commit());
   }
   if (opts.teamIds) {
     for (const t of opts.teamIds) {
-      await assertSucceeds(
-        setDoc(doc(authed(ownerId), P(`stores/${sid}/members/${t}`)), {
-          role: 'team', added_by: ownerId, joined_at: Date.now(),
-        })
-      );
+      const batch = writeBatch(authed(ownerId));
+      batch.set(doc(authed(ownerId), P(`stores/${sid}/members/${t}`)), {
+        role: 'team', added_by: ownerId, joined_at: Date.now(),
+      });
+      batch.set(doc(authed(ownerId), P(`storeMembers/${sid}_${t}`)), {
+        store_id: sid, uid: t, role: 'team',
+      });
+      await assertSucceeds(batch.commit());
     }
   }
 }
@@ -133,7 +148,7 @@ describe('store isolation (A vs B)', () => {
 });
 
 describe('issue ownership and protected transitions', () => {
-  it('a team member can create an issue and resolve it with a note', async () => {
+  it('a team member can create an issue; only owner/manager can resolve it', async () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });
     await assertSucceeds(
       setDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
@@ -150,10 +165,15 @@ describe('issue ownership and protected transitions', () => {
         status: 'resolved', resolution_note: 'fixed',
       })
     );
-    // Resolution with actor + note + timestamp is accepted.
-    await assertSucceeds(
+    // Resolution is manager/owner-only per the permission matrix.
+    await assertFails(
       updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
         status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 't1',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
+        status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 'owner-1',
       })
     );
   });
@@ -191,10 +211,13 @@ describe('invitation flow', () => {
     const invitee = authed('invitee');
     const batch = writeBatch(invitee);
     batch.set(doc(invitee, P('stores/s1/members/invitee')), {
-      role: 'team', added_by: 'invitee', invite_token: token, joined_at: Date.now(),
+      role: 'team', added_by: 'owner-1', invite_token: token, joined_at: Date.now(),
+    });
+    batch.set(doc(invitee, P(`storeMembers/s1_invitee`)), {
+      store_id: 's1', uid: 'invitee', role: 'team',
     });
     batch.update(doc(invitee, P(`storeInvites/${token}`)), {
-      status: 'accepted', redeemed_by: 'invitee',
+      status: 'accepted', redeemed_by: 'invitee', redeemed_at: Date.now(),
     });
     await assertSucceeds(batch.commit());
   });
@@ -204,7 +227,10 @@ describe('invitation flow', () => {
     const invitee = authed('invitee');
     const batch = writeBatch(invitee);
     batch.set(doc(invitee, P('stores/s1/members/invitee')), {
-      role: 'manager', added_by: 'invitee', invite_token: token, joined_at: Date.now(),
+      role: 'manager', added_by: 'owner-1', invite_token: token, joined_at: Date.now(),
+    });
+    batch.set(doc(invitee, P(`storeMembers/s1_invitee`)), {
+      store_id: 's1', uid: 'invitee', role: 'manager',
     });
     batch.update(doc(invitee, P(`storeInvites/${token}`)), {
       status: 'accepted', redeemed_by: 'invitee',
@@ -231,6 +257,66 @@ describe('removed members lose access immediately', () => {
     await assertFails(getDoc(doc(authed('t1'), P('stores/s1'))));
     await assertFails(
       setDoc(doc(authed('t1'), P('stores/s1/runs/r9')), { status: 'active', store_id: 's1', created_by: 't1' })
+    );
+  });
+});
+
+describe('run submission and transitions', () => {
+  it('a team member can submit an active run but cannot tamper with other fields', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    const runData = { type: 'closing', status: 'active', store_id: 's1', created_by: 't1', created_at: Date.now() };
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r1')), runData));
+    // A plain (non-waiver) response by a team member is allowed.
+    await assertSucceeds(
+      setDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'ok' })
+    );
+    // Submission with only submission fields is allowed for any member.
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+        status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+        submitted_by_name: 'Team One', outcome: { code: 'ready_with_issues' },
+      })
+    );
+    // Tampering with unrelated fields during "submission" is rejected.
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r2')), runData));
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/runs/r2')), {
+        status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+        submitted_by_name: 'Team One', outcome: { code: 'ready' },
+        template_snapshot: { forged: true },
+      })
+    );
+    // A team member cannot reopen a submitted run.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+        status: 'in_progress', reopen_reason: 'not manager',
+      })
+    );
+    // The owner can reopen with history.
+    await assertSucceeds(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), {
+        status: 'in_progress', reopen_reason: 'correcting an entry',
+      })
+    );
+  });
+
+  it('acknowledging moves open to in_progress without resolving', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertSucceeds(
+      setDoc(doc(authed('t1'), P('stores/s1/issues/i9')), {
+        title: 'Printer failing', status: 'open', blocking: true, store_id: 's1', created_by: 't1',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i9')), {
+        status: 'in_progress', acknowledged_by: 't1', acknowledged_at: Date.now(),
+      })
+    );
+    // Acknowledge must not be able to smuggle a resolution.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i9')), {
+        status: 'resolved', acknowledged_by: 't1', acknowledged_at: Date.now(),
+      })
     );
   });
 });
