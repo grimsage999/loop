@@ -173,3 +173,25 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
    - **Do not set** `VITE_FIREBASE_AUTH_TOKEN` in production — custom tokens are privileged.
 5. Recreate indexes listed in `firestore.indexes.json` if prompted by the console on first query.
 6. Verify: sign up two accounts, invite the second, confirm rule denials in the console logs.
+
+## Milestone 2 — record (2026-11-16)
+
+**What changed**
+- **Store-scoped data layer (App.tsx):** all store ops now read/write `artifacts/{appId}/stores/{storeId}` + `runs/`, `issues/` subcollections. Membership from the `storeMembers` mirror (`where uid == uid`) drives per-store subscriptions (store doc + runs + issues per membership). Personal lists/tasks remain strictly user-scoped.
+- **Identity (Phase A):** email/password sign-in via `src/lib/auth.js` (UID-preserving upgrade via `linkWithCredential` for guest sessions); `AuthGate.jsx` blocks the app when the backend is configured and nobody is signed in; sign-out in the sidebar; demo mode is an explicit choice (guest button), never a silent fallback — auth failures surface as errors with retry.
+- **Demo/cloud separation:** demo seed can no longer be uploaded to a real account (cloud branch of "Load demo store workspace" is blocked with an honest toast). Role switchers are demo-only (`isDemo` gate); production roles come from the server-side membership record (`myStoreRole`).
+- **Invitations (Phase B):** `handleCreateInvite` (owner/manager only — `createInvite` in `src/lib/cloud.js` writes a 7-day token) and `handleRedeemInvite` (preview → atomic batch: membership + mirror + invite update, rules-verified). UI in Store Ops home: "Invite teammate" panel (owner/manager) and "Join store" code input.
+- **Role enforcement in UI:** run reopen is gated on `myStoreRole ∈ {owner, manager}` in production (demo switcher in local mode only). Waiver controls follow the same effective-role rule via the run-detail `isDemo` flag.
+
+**How verified**
+- `bun run build` passes; `bun test` 20/20 unit tests (outcome engine, operational date, waiver validation, historical-vs-current issue state).
+- Rules: 15/15 emulator tests — personal isolation, cross-store isolation, self-promotion denial, owner-only role grants, member-resolve denial + owner resolve, waiver authorization, invite redeem atomicity (incl. no-partial-state check), revoked-member access loss, submission without tampering, acknowledge≠resolve.
+- Multiuser integration (real Auth + Firestore emulators): 2/2 — owner creates store → invite → second account redeems → both see one store; unredeemed invite grants nothing.
+- Demo-mode smoke test in dev preview: role switcher visible, invite/join UI correctly hidden, no invite UI without a signed-in session.
+
+**What remains blocked**
+- Real-cloud release gates 1–4 (two real accounts, unauthorized third denial, cross-session handoff) — needs a real Firebase project (steps in §5). Emulator validation done; real-cloud gate pending.
+- Background notifications, export, backup (Phase F) — not started, explicitly deferred.
+
+**Next smallest useful step**
+- Real-project smoke test (§5) to close release gates 1–4, or proceed to Phase D polish (manager surface prioritization) while credentials are arranged.
