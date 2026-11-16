@@ -52,8 +52,8 @@ E = Firebase emulator · C = real multi-user cloud · — = n/a
 | Persistent issues: ack/assign/resolve/reopen | ✅ | L | partial (M1 unit tests for state logic) | ❌ | No cross-user continuity yet |
 | Handoff notes | ✅ | L | — | ❌ | Single-user only |
 | Demo role switcher | ✅ | L | — | — | **Demo-only by design; grants no production permissions** |
-| Store-scoped multi-user membership | ❌ | — | — | — | Milestone 2 |
-| Invitations | ❌ | — | — | — | Milestone 2 |
+| Store-scoped multi-user membership | ✅ rules only | — | ✅ M1 emulator suite | ❌ | Membership UI + store-scoped data paths = Milestone 2; owner-only seat grants |
+| Invitations | ✅ rules only | — | ✅ M1 emulator suite (redeem atomicity, non-elevation, revocation) | ❌ | Invite UI = Milestone 2; token = Firestore doc ID (unguessable) |
 | Real authentication (permanent sign-in) | ❌ | — | — | — | Anonymous only today; M1 adds email/password paths |
 | Silent-failure behavior | ⚠️ partial | — | — | — | Snapshot errors surface a banner (good), but **auth failure silently downgrades to local demo mode** — violates the honesty requirement; fixed in M1 |
 | Export / recovery | ❌ | — | — | — | Phase F |
@@ -143,7 +143,7 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
 4. `src/lib/auth.ts` — email/password sign-up/sign-in/sign-out with **anonymous account linking**
    (preserves anonymous UID on upgrade), explicit error taxonomy, and removal of the silent
    demo-downgrade on auth failure (now an explicit error state with retry).
-5. Emulator rule tests: `tests/rules.isolation.test.ts` (isolation/self-promotion/waiver/revocation matrix).
+5. Emulator rule tests: `tests/rules.test.mjs` (13 emulator tests: isolation, self-promotion, owner-only grants, waiver authorization, invite redeem atomicity, revocation).
 
 **How verified**
 - `bun test` — unit + rules suites (rules via Firestore emulator, Java 17 + firebase-tools installed this session).
@@ -152,10 +152,12 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
 
 **What remains blocked**
 - Real multi-user cloud verification (release gates 1–4) — **no Firebase project credentials exist in this environment.** Exact setup steps in §5 below.
-- Store membership UI / handoff E2E across accounts — Milestone 2 (rules are in place and emulator-tested first).
+- Store membership UI / handoff E2E across accounts — Milestone 2 (authorization is database-enforced and emulator-tested; UI and store-scoped data paths remain).
 
 **Next smallest useful step**
 - M2: store-scoped data paths + invitation redeem UI, verified with two emulator browser sessions.
+
+**Emulator environment note:** firebase-tools v13 + OpenJDK 17; the bundled Firestore emulator rejects `get()`/`getAfter()` calls made inside rules functions ("Null value error") while identical inline `get()` calls evaluate correctly — all role checks are therefore written inline in each rule. Re-verify against production rules engine if this behavior differs.
 
 ---
 
