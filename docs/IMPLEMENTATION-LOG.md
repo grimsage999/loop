@@ -195,3 +195,34 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
 
 **Next smallest useful step**
 - Real-project smoke test (§5) to close release gates 1–4, or proceed to Phase D polish (manager surface prioritization) while credentials are arranged.
+
+---
+
+## Milestone 4 — Pre-launch remediation + pilot preparation (2026-11-18, uncommitted on top of `d40e856`)
+
+### What changed
+- `src/App.tsx`: sidebar header restructured into three stacked rows (account / sign out / phase badge) — fixes the desktop chip/sign-out/"Phase 1" overlap; ListDetailView now passes `listBadge={null}` + `onNavigateList` on both TaskRow paths (active + completed) fixing the two TS2739 errors; **production config gate**: `import.meta.env.PROD` builds without valid Firebase config render a blocking "Cloud configuration required" screen instead of silently becoming demo mode; config-failure string is now accurate (JSON parse vs missing keys); configFailure + guestMode + authFatal + syncError states kept distinct.
+- `package.json`: `test` now runs unit suite only (`tests/storeOpsLogic.test.ts`); added `test:rules`, `test:multiuser`, `test:emulator` (rules + multiuser under `firebase emulators:exec`, project `loop-emulator`), `type-check`, `verify` (tsc → unit → emulator; stops at tsc due to baseline debt).
+- `tests/rules.test.mjs`, `tests/multiuser.test.mjs`: emulator reachability guard added — without emulators the suites fail fast with an actionable message instead of hanging on `withTestEnvTimeout`.
+- `tests/emulatorGuard.mjs`: shared guard helper.
+- `firebase.json` + `firestore.indexes.json`: new. **firestore.indexes.json contains `{ "indexes": [], "fieldOverrides": [] }`. The currently inspected queries use single-field equality or array-contains filters and do not require composite indexes.** (Correction of an earlier chat report that described a composite index; the error existed only in chat, not in repo docs.)
+- `.env.example`: placeholder client config; `VITE_FIREBASE_AUTH_TOKEN` documented as account-specific, must stay unset in shared builds.
+- `firestore-debug.log`: removed from git index (kept locally); `*.local`, `firestore*.log` added to `.gitignore`.
+
+### Verified states (evidence)
+- Demo mode: persistent "Local Demo Mode … kept in memory for this session" banner (dev build, screenshot).
+- Production build without config: blocking gate, zero console errors (`vite preview`, screenshot).
+- Malformed config: explicit "Firebase configuration is present but invalid …" state.
+- Emulator leakage: `connectFirestoreEmulator`/`connectAuthEmulator` exist only under `tests/` — a deployed build cannot activate emulator wiring.
+- Valid-config-with-connection-failure: NOT yet dynamically verified (no cloud project yet). Code inspection: subscription failures surface via syncError banner; no path flips a configured session into demo mode.
+
+### Test evidence (this run)
+- `bun run build` — exit 0.
+- `bun run test` — 20 pass / 0 fail (unit).
+- `bun run test:emulator` — 17 pass / 0 fail (15 rules + 2 multiuser, both emulators).
+- `bunx tsc --noEmit` — exit 2, 781 errors (baseline implicit-any debt; the two TaskRow TS2739 errors are gone; location-normalized diff vs baseline shows zero new diagnostics). `bun run verify` stops at this step — it is not an all-green signal.
+
+### Blocked / awaiting approval
+- Real Firebase project creation + provider enablement + rules/index deploy (approval plan presented in conversation).
+- Hosted private-preview acceptance test with two concurrent sessions.
+- Real-cloud gate remains PENDING until then.

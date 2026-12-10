@@ -11,8 +11,10 @@ cloud sync when Firebase credentials are provided.
 
 ### Backend / sync modes
 
-- **Local Demo Mode (default):** all data is in-memory for the session. Activates when Firebase
-  credentials are absent or auth fails.
+- **Local Demo Mode:** all data is in-memory for the session. Activates when Firebase
+  credentials are absent or auth fails in a dev build. A **production build** without valid
+  credentials shows a blocking "Cloud configuration required" screen instead — it cannot be
+  used as if data were persisting. See `.env.example` for the exact keys and formats.
 - **Cloud mode:** set env vars `VITE_FIREBASE_CONFIG` (JSON string of the Firebase web config),
   optional `VITE_FIREBASE_APP_ID` (defaults to `loop-mvp-default`), and optional
   `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in anonymously when no token is given.
@@ -42,6 +44,32 @@ cloud sync when Firebase credentials are provided.
   drawer (“Remind me”). Today view renders a Reminders section (next 5 upcoming, sorted, list-colored,
   bell icon); task rows show a bell when a reminder is set. No push notifications yet — reminders
   surface in-app only.
+
+### Testing
+
+Emulator-dependent suites refuse to run bare (`bun test`) when the emulators are
+not reachable, so a plain `bun test` can never silently report a fake pass.
+
+- `bun run test` — unit tests (domain logic, no emulators).
+- `bun run test:rules` — Firestore rules tests under the Firestore emulator.
+- `bun run test:multiuser` — multi-user integration tests under the
+  Firestore **and** Auth emulators (`firebase-tools` must be installed).
+- `bun run test:emulator` — both emulator suites together.
+- `bun run verify` — build + unit + emulator suites. It does **not** include
+  the TypeScript check; run `bun run type-check` separately.
+
+Missing tooling fails loudly with the command to install it; failures propagate
+as non-zero exits.
+
+### Firebase configuration
+
+Configuration is read from `VITE_FIREBASE_CONFIG` — a JSON string of the
+standard Firebase web-app config (`apiKey`, `authDomain`, `projectId`,
+`storageBucket`, `messagingSenderId`, `appId`). Placeholders and per-key
+behavior are documented in `.env.example`. This is **public client
+configuration only** — never place service-account keys or admin credentials
+in it. `VITE_FIREBASE_AUTH_TOKEN` exists for Canvas-style auto-login hosts
+only; leave it unset for interactive deployments.
 
 ### GitHub
 
