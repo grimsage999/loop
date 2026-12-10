@@ -7,6 +7,7 @@ import {
   assertFails,
 } from '@firebase/rules-unit-testing';
 import { describe, test, beforeAll, afterAll, beforeEach, it } from 'bun:test';
+import { assertEmulatorAvailable } from './emulatorGuard.mjs';
 import {
   doc,
   getDoc,
@@ -20,6 +21,19 @@ import {
 
 let testEnv;
 const APP = 'loop-test-app';
+
+async function requireEmulator(port, label) {
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(3000) });
+    if (!res.ok && res.status !== 404 && res.status !== 200) throw new Error(`status ${res.status}`);
+  } catch (err) {
+    throw new Error(
+      `The ${label} emulator is not reachable on port ${port}. ` +
+      `These tests MUST run inside the Firebase emulator harness. ` +
+      `Use: bun run test:rules (or bun run test:emulator for both suites). Raw error: ${err.message}`
+    );
+  }
+}
 
 const _fsCache = new Map();
 function authed(uid) {
@@ -84,6 +98,7 @@ async function seedInvite(sid, creatorUid, role = 'team') {
 }
 
 beforeAll(async () => {
+  await requireEmulator(8080, 'Firestore');
   testEnv = await initializeTestEnvironment({
     projectId: 'loop-rules-test',
     firestore: {
@@ -135,7 +150,7 @@ describe('store isolation (A vs B)', () => {
     await seedStore({ storeId: 's2', ownerId: 'owner-2' });
     await assertFails(getDoc(doc(authed('t1'), P('stores/s2'))));
     await assertFails(
-      setDoc(doc(authed('t1'), P('stores/s2/runs/r1')), { status: 'active', store_id: 's2', created_by: 't1' })
+      setDoc(doc(authed('t1'), P('stores/s2/runs/r1')), { status: 'active', store_id: 's2', started_by: 't1' })
     );
     await assertFails(
       setDoc(doc(authed('t1'), P('stores/s2/issues/i1')), { title: 'x', store_id: 's2', created_by: 't1' })
@@ -181,7 +196,7 @@ describe('issue ownership and protected transitions', () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });
     await assertSucceeds(
       setDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
-        type: 'opening', status: 'active', store_id: 's1', created_by: 't1', created_at: Date.now(),
+        type: 'opening', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
       })
     );
     await assertFails(
@@ -256,7 +271,7 @@ describe('removed members lose access immediately', () => {
     await assertSucceeds(deleteDoc(doc(authed('owner-1'), P('stores/s1/members/t1'))));
     await assertFails(getDoc(doc(authed('t1'), P('stores/s1'))));
     await assertFails(
-      setDoc(doc(authed('t1'), P('stores/s1/runs/r9')), { status: 'active', store_id: 's1', created_by: 't1' })
+      setDoc(doc(authed('t1'), P('stores/s1/runs/r9')), { status: 'active', store_id: 's1', started_by: 't1' })
     );
   });
 });
@@ -264,7 +279,7 @@ describe('removed members lose access immediately', () => {
 describe('run submission and transitions', () => {
   it('a team member can submit an active run but cannot tamper with other fields', async () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });
-    const runData = { type: 'closing', status: 'active', store_id: 's1', created_by: 't1', created_at: Date.now() };
+    const runData = { type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now() };
     await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r1')), runData));
     // A plain (non-waiver) response by a team member is allowed.
     await assertSucceeds(

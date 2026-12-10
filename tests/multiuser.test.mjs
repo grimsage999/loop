@@ -35,9 +35,12 @@ async function signUp(client) {
 }
 
 beforeAll(async () => {
+  const { assertEmulatorAvailable } = await import('./emulatorGuard.mjs');
+  await assertEmulatorAvailable(8080, 'Firestore+Auth emulators (multiuser suite)');
   testEnv = await initializeTestEnvironment({
     projectId: 'loop-int',
-    firestore: { rules: readFileSync('firestore.rules', 'utf8') },
+    firestore: { rules: readFileSync('firestore.rules', 'utf8'), host: '127.0.0.1', port: 8080 },
+    auth: { host: '127.0.0.1', port: 9099 },
   });
 });
 
@@ -85,7 +88,7 @@ describe('two-account store collaboration', () => {
     console.log('STEP run');
     const runRef = await assertSucceeds(
       addDoc(collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs'), {
-        store_id: storeId, type: 'closing', status: 'active', created_by: memberUid,
+        store_id: storeId, type: 'closing', status: 'active', started_by: memberUid,
         operational_date: '2026-11-16', template_snapshot: { title: 'Closing' }, created_at: Date.now(),
       })
     );

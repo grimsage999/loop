@@ -147,7 +147,7 @@ service cloud.firestore {
       allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
 
       allow create: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
-        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.started_by == request.auth.uid
         && request.resource.data.store_id == storeId
         && request.resource.data.status in ['active', 'in_progress'];
 
@@ -254,7 +254,11 @@ service cloud.firestore {
     // Read mirror for "my stores" listing. Derived from the per-store
     // membership doc; role must always match the real membership.
     match /artifacts/{appId}/storeMembers/{memberId} {
-      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+      allow get: if signedIn() && resource.data.uid == request.auth.uid;
+      // List is per-document checked: a query can only ever surface mirrors
+      // whose uid equals the caller, so the app's own-membership sync works
+      // while enumeration of other users' mirrors remains impossible.
+      allow list: if signedIn() && resource.data.uid == request.auth.uid;
 
       allow create: if signedIn()
         && (request.resource.data.uid == request.auth.uid

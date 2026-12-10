@@ -1,0 +1,818 @@
+src/App.tsx(2,22): error TS7016: Could not find a declaration file for module './components/AuthGate'. '/home/workspace/loop/src/components/AuthGate.jsx' implicitly has an 'any' type.
+src/App.tsx(43,8): error TS7016: Could not find a declaration file for module './lib/cloud'. '/home/workspace/loop/src/lib/cloud.js' implicitly has an 'any' type.
+src/App.tsx(44,29): error TS7016: Could not find a declaration file for module './lib/auth'. '/home/workspace/loop/src/lib/auth.js' implicitly has an 'any' type.
+src/App.tsx(170,19): error TS7006: Parameter 'uid' implicitly has an 'any' type.
+src/App.tsx(560,34): error TS7006: Parameter 'offsetDays' implicitly has an 'any' type.
+src/App.tsx(569,29): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(600,28): error TS7006: Parameter 'ownerId' implicitly has an 'any' type.
+src/App.tsx(733,32): error TS7006: Parameter 'ownerId' implicitly has an 'any' type.
+src/App.tsx(1081,22): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/App.tsx(1084,7): error TS2353: Object literal may only specify known properties, and 'id' does not exist in type '(prevState: null) => null'.
+src/App.tsx(1086,21): error TS2339: Property 'type' does not exist on type '{}'.
+src/App.tsx(1087,23): error TS2339: Property 'onUndo' does not exist on type '{}'.
+src/App.tsx(1088,24): error TS2339: Property 'onRetry' does not exist on type '{}'.
+src/App.tsx(1090,5): error TS2322: Type 'Timeout' is not assignable to type 'null'.
+src/App.tsx(1092,16): error TS2339: Property 'duration' does not exist on type '{}'.
+src/App.tsx(1100,17): error TS2353: Object literal may only specify known properties, and 'uid' does not exist in type '(prevState: null) => null'.
+src/App.tsx(1112,24): error TS2345: Argument of type '"Your session could not be authenticated. Sign in to continue."' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1122,17): error TS2345: Argument of type 'User' is not assignable to parameter of type 'SetStateAction<null>'.
+  Type 'User' provides no match for the signature '(prevState: null): null'.
+src/App.tsx(1146,71): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1147,71): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1160,35): error TS2339: Property 'created_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1160,69): error TS2339: Property 'created_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1162,18): error TS2345: Argument of type '(prev: never[]) => { id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; }' is not assignable to type 'never'.
+src/App.tsx(1162,65): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1168,22): error TS2345: Argument of type '"Unable to load your lists. Check your connection."' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1177,35): error TS2339: Property 'position' does not exist on type '{ id: string; }'.
+src/App.tsx(1177,55): error TS2339: Property 'position' does not exist on type '{ id: string; }'.
+src/App.tsx(1179,18): error TS2345: Argument of type '(prev: never[]) => { id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; }' is not assignable to type 'never'.
+src/App.tsx(1179,65): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1185,22): error TS2345: Argument of type '"Unable to sync tasks. Check your connection."' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1193,47): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1197,47): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1208,35): error TS2339: Property 'created_at' does not exist on type '{ is_shared: boolean; id: string; }'.
+src/App.tsx(1208,69): error TS2339: Property 'created_at' does not exist on type '{ is_shared: boolean; id: string; }'.
+src/App.tsx(1209,18): error TS2345: Argument of type '(prev: never[]) => { is_shared: boolean; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { is_shared: boolean; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ is_shared: boolean; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ is_shared: boolean; id: string; }' is not assignable to type 'never'.
+src/App.tsx(1209,54): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1224,35): error TS2339: Property 'position' does not exist on type '{ is_shared: boolean; id: string; }'.
+src/App.tsx(1224,55): error TS2339: Property 'position' does not exist on type '{ is_shared: boolean; id: string; }'.
+src/App.tsx(1225,18): error TS2345: Argument of type '(prev: never[]) => { is_shared: boolean; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { is_shared: boolean; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ is_shared: boolean; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ is_shared: boolean; id: string; }' is not assignable to type 'never'.
+src/App.tsx(1225,54): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1248,31): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1253,29): error TS2345: Argument of type '{ id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '{ id: string; }[]' is not assignable to type 'never[]'.
+    Type '{ id: string; }' is not assignable to type 'never'.
+src/App.tsx(1258,25): error TS2345: Argument of type '"Unable to verify your store access. Retrying…"' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1272,11): error TS7034: Variable 'unsubs' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/App.tsx(1278,12): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/App.tsx(1281,23): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1282,55): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1287,12): error TS7006: Parameter 'err' implicitly has an 'any' type.
+src/App.tsx(1289,29): error TS2345: Argument of type '"Unable to sync store data. Check your connection."' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1298,21): error TS2345: Argument of type '(prev: never[]) => { id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; }' is not assignable to type 'never'.
+src/App.tsx(1299,53): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(1300,38): error TS2339: Property 'started_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1300,72): error TS2339: Property 'started_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1314,23): error TS2345: Argument of type '(prev: never[]) => { id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; }' is not assignable to type 'never'.
+src/App.tsx(1315,53): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(1316,38): error TS2339: Property 'created_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1316,72): error TS2339: Property 'created_at' does not exist on type '{ id: string; }'.
+src/App.tsx(1326,18): error TS7005: Variable 'unsubs' implicitly has an 'any[]' type.
+src/App.tsx(1331,73): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1332,36): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1340,49): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1340,66): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1341,62): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(1342,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1353,75): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1356,18): error TS2345: Argument of type '(prev: never[]) => { id: string; owner_id: any; title: string; description: string; color: string; icon: string; created_at: string; updated_at: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; owner_id: any; title: string; description: string; color: string; icon: string; created_at: string; updated_at: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; owner_id: any; title: string; description: string; color: string; icon: string; created_at: string; updated_at: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; owner_id: any; title: string; description: string; color: string; icon: string; created_at: string; updated_at: string; }' is not assignable to type 'never'.
+src/App.tsx(1357,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1360,18): error TS2345: Argument of type '(prev: never[]) => ({ id: string; list_id: string; title: string; notes: string; status: string; assignee_id: null; due_date: string; due_at: null; position: number; completed_at: string; created_at: string; updated_at: string; } | { ...; })[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => ({ id: string; list_id: string; title: string; notes: string; status: string; assignee_id: null; due_date: string; due_at: null; position: number; completed_at: string; created_at: string; updated_at: string; } | { ...; })[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '({ id: string; list_id: string; title: string; notes: string; status: string; assignee_id: null; due_date: string; due_at: null; position: number; completed_at: string; created_at: string; updated_at: string; } | { ...; })[]' is not assignable to type 'never[]'.
+      Type '{ id: string; list_id: string; title: string; notes: string; status: string; assignee_id: null; due_date: string; due_at: null; position: number; completed_at: string; created_at: string; updated_at: string; } | { ...; }' is not assignable to type 'never'.
+        Type '{ id: string; list_id: string; title: string; notes: string; status: string; assignee_id: null; due_date: string; due_at: null; position: number; completed_at: string; created_at: string; updated_at: string; }' is not assignable to type 'never'.
+src/App.tsx(1361,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1368,63): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1372,63): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1383,37): error TS7031: Binding element 'title' implicitly has an 'any' type.
+src/App.tsx(1383,44): error TS7031: Binding element 'description' implicitly has an 'any' type.
+src/App.tsx(1383,57): error TS7031: Binding element 'color' implicitly has an 'any' type.
+src/App.tsx(1383,64): error TS7031: Binding element 'icon' implicitly has an 'any' type.
+src/App.tsx(1387,22): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1399,18): error TS2345: Argument of type '(prev: never[]) => { owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: string; }' is not assignable to type 'never'.
+src/App.tsx(1400,27): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1402,75): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1404,27): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1416,44): error TS7006: Parameter 'tpl' implicitly has an 'any' type.
+src/App.tsx(1420,22): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1430,11): error TS7034: Variable 'newId' implicitly has type 'any' in some locations where its type cannot be determined.
+src/App.tsx(1433,18): error TS2345: Argument of type '(prev: never[]) => { owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: any; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: any; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: any; }[]' is not assignable to type 'never[]'.
+      Type '{ owner_id: any; title: any; description: any; color: any; icon: any; created_at: string; updated_at: string; id: any; }' is not assignable to type 'never'.
+src/App.tsx(1433,44): error TS7005: Variable 'newId' implicitly has an 'any' type.
+src/App.tsx(1434,18): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1436,29): error TS7006: Parameter 'title' implicitly has an 'any' type.
+src/App.tsx(1436,36): error TS7006: Parameter 'idx' implicitly has an 'any' type.
+src/App.tsx(1438,22): error TS7005: Variable 'newId' implicitly has an 'any' type.
+src/App.tsx(1452,75): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1456,75): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1457,28): error TS7006: Parameter 'title' implicitly has an 'any' type.
+src/App.tsx(1457,35): error TS7006: Parameter 'idx' implicitly has an 'any' type.
+src/App.tsx(1459,22): error TS7005: Variable 'newId' implicitly has an 'any' type.
+src/App.tsx(1474,25): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(1483,35): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1483,43): error TS7006: Parameter 'updates' implicitly has an 'any' type.
+src/App.tsx(1485,40): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1492,18): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1492,47): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1492,65): error TS2698: Spread types may only be created from object types.
+src/App.tsx(1493,25): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1496,67): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1504,35): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1506,44): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1507,45): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1512,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1513,49): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1516,24): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1519,66): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1522,17): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1523,71): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1525,68): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1525,84): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1536,40): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(1543,33): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1544,28): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1547,67): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1550,35): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1551,21): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1554,69): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1567,33): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1567,41): error TS7006: Parameter 'rawTitles' implicitly has an 'any' type.
+src/App.tsx(1576,24): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1577,21): error TS2339: Property 'position' does not exist on type 'never'.
+src/App.tsx(1587,31): error TS2339: Property 'due_date' does not exist on type '{}'.
+src/App.tsx(1588,29): error TS2339: Property 'due_at' does not exist on type '{}'.
+src/App.tsx(1605,18): error TS2345: Argument of type '(prev: never[]) => { list_id: any; title: any; notes: string; status: string; assignee_id: null; due_date: any; due_at: any; position: number; completed_at: null; remind_at: null; created_at: string; updated_at: string; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { list_id: any; title: any; notes: string; status: string; assignee_id: null; due_date: any; due_at: any; position: number; completed_at: null; remind_at: null; created_at: string; updated_at: string; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ list_id: any; title: any; notes: string; status: string; assignee_id: null; due_date: any; due_at: any; position: number; completed_at: null; remind_at: null; created_at: string; updated_at: string; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ list_id: any; title: any; notes: string; status: string; assignee_id: null; due_date: any; due_at: any; position: number; completed_at: null; remind_at: null; created_at: string; updated_at: string; id: string; }' is not assignable to type 'never'.
+src/App.tsx(1607,48): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1609,38): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1615,35): error TS2339: Property 'members' does not exist on type 'never'.
+src/App.tsx(1619,77): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1638,35): error TS7006: Parameter 'taskId' implicitly has an 'any' type.
+src/App.tsx(1638,43): error TS7006: Parameter 'updates' implicitly has an 'any' type.
+src/App.tsx(1640,40): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1646,18): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1646,47): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1646,65): error TS2698: Spread types may only be created from object types.
+src/App.tsx(1647,35): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1650,67): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1658,41): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(1671,18): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1671,47): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1671,66): error TS2698: Spread types may only be created from object types.
+src/App.tsx(1675,67): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1680,52): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1683,40): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1683,66): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(1706,35): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(1712,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1716,67): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1723,22): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(1729,63): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1743,38): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1743,46): error TS7006: Parameter 'memberUids' implicitly has an 'any' type.
+src/App.tsx(1745,38): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1747,45): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1749,25): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1757,27): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1763,57): error TS18047: 'user' is possibly 'null'.
+src/App.tsx(1765,55): error TS18047: 'user' is possibly 'null'.
+src/App.tsx(1769,40): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1771,38): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1773,45): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1775,72): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1776,52): error TS18047: 'user' is possibly 'null'.
+src/App.tsx(1781,64): error TS2700: Rest types may only be created from object types.
+src/App.tsx(1782,54): error TS18047: 'user' is possibly 'null'.
+src/App.tsx(1789,39): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1789,47): error TS7006: Parameter 'memberUid' implicitly has an 'any' type.
+src/App.tsx(1792,38): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1794,22): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1794,35): error TS2339: Property 'members' does not exist on type 'never'.
+src/App.tsx(1806,16): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1807,39): error TS2339: Property 'members' does not exist on type 'never'.
+src/App.tsx(1812,49): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1812,73): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1816,71): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1823,49): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1825,33): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(1832,42): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(1832,50): error TS7006: Parameter 'memberUid' implicitly has an 'any' type.
+src/App.tsx(1834,38): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1835,24): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1838,31): error TS2339: Property 'members' does not exist on type 'never'.
+src/App.tsx(1838,54): error TS7006: Parameter 'm' implicitly has an 'any' type.
+src/App.tsx(1847,49): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(1847,73): error TS2339: Property 'is_shared' does not exist on type 'never'.
+src/App.tsx(1851,71): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1873,12): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1877,19): error TS2345: Argument of type '(prev: never[]) => { id: string; owner_id: any; name: string; code: string; timezone: string; shift_label: string; created_at: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; owner_id: any; name: string; code: string; timezone: string; shift_label: string; created_at: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; owner_id: any; name: string; code: string; timezone: string; shift_label: string; created_at: string; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; owner_id: any; name: string; code: string; timezone: string; shift_label: string; created_at: string; }' is not assignable to type 'never'.
+src/App.tsx(1878,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1881,17): error TS2345: Argument of type '(prev: never[]) => ({ id: string; store_id: string; store_name: string; store_timezone: string; operational_date: string; shift_label: string; type: string; template_id: string; template_version: number; ... 9 more ...; responses: { ...; }; } | { ...; })[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => ({ id: string; store_id: string; store_name: string; store_timezone: string; operational_date: string; shift_label: string; type: string; template_id: string; template_version: number; ... 9 more ...; responses: { ...; }; } | { ...; })[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '({ id: string; store_id: string; store_name: string; store_timezone: string; operational_date: string; shift_label: string; type: string; template_id: string; template_version: number; template_snapshot: any; ... 8 more ...; responses: { ...; }; } | { ...; })[]' is not assignable to type 'never[]'.
+      Type '{ id: string; store_id: string; store_name: string; store_timezone: string; operational_date: string; shift_label: string; type: string; template_id: string; template_version: number; template_snapshot: any; ... 8 more ...; responses: { ...; }; } | { ...; }' is not assignable to type 'never'.
+        Type '{ id: string; store_id: string; store_name: string; store_timezone: string; operational_date: string; shift_label: string; type: string; template_id: string; template_version: number; template_snapshot: any; ... 8 more ...; responses: { ...; }; }' is not assignable to type 'never'.
+src/App.tsx(1882,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1885,19): error TS2345: Argument of type '(prev: never[]) => ({ id: string; store_id: string; source_run_id: string; source_run_label: string; source_item_id: string; linked_run_ids: string[]; title: string; description: string; workaround: string; ... 13 more ...; updates: { ...; }[]; } | { ...; })[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => ({ id: string; store_id: string; source_run_id: string; source_run_label: string; source_item_id: string; linked_run_ids: string[]; title: string; description: string; workaround: string; ... 13 more ...; updates: { ...; }[]; } | { ...; })[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '({ id: string; store_id: string; source_run_id: string; source_run_label: string; source_item_id: string; linked_run_ids: string[]; title: string; description: string; workaround: string; blocking: boolean; ... 12 more ...; updates: { ...; }[]; } | { ...; })[]' is not assignable to type 'never[]'.
+      Type '{ id: string; store_id: string; source_run_id: string; source_run_label: string; source_item_id: string; linked_run_ids: string[]; title: string; description: string; workaround: string; blocking: boolean; ... 12 more ...; updates: { ...; }[]; } | { ...; }' is not assignable to type 'never'.
+        Type '{ id: string; store_id: string; source_run_id: string; source_run_label: string; source_item_id: string; linked_run_ids: string[]; title: string; description: string; workaround: string; blocking: boolean; ... 12 more ...; updates: { ...; }[]; }' is not assignable to type 'never'.
+src/App.tsx(1886,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1901,38): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/App.tsx(1901,44): error TS7031: Binding element 'timezone' implicitly has an 'any' type.
+src/App.tsx(1901,54): error TS7031: Binding element 'code' implicitly has an 'any' type.
+src/App.tsx(1905,22): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1916,19): error TS2345: Argument of type '(prev: never[]) => { owner_id: any; name: any; code: any; timezone: any; shift_label: string; created_at: string; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { owner_id: any; name: any; code: any; timezone: any; shift_label: string; created_at: string; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ owner_id: any; name: any; code: any; timezone: any; shift_label: string; created_at: string; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ owner_id: any; name: any; code: any; timezone: any; shift_label: string; created_at: string; id: string; }' is not assignable to type 'never'.
+src/App.tsx(1920,59): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1935,63): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1946,37): error TS7006: Parameter 'rawCode' implicitly has an 'any' type.
+src/App.tsx(1957,64): error TS2339: Property 'name' does not exist on type '{}'.
+src/App.tsx(1958,49): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(1965,27): error TS2339: Property 'code' does not exist on type '{}'.
+src/App.tsx(1974,44): error TS7031: Binding element 'storeId' implicitly has an 'any' type.
+src/App.tsx(1974,53): error TS7031: Binding element 'type' implicitly has an 'any' type.
+src/App.tsx(1974,59): error TS7031: Binding element 'operationalDate' implicitly has an 'any' type.
+src/App.tsx(1974,76): error TS7031: Binding element 'shiftLabel' implicitly has an 'any' type.
+src/App.tsx(1976,40): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1981,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(1983,23): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(1984,25): error TS2339: Property 'name' does not exist on type 'never'.
+src/App.tsx(1985,29): error TS2339: Property 'timezone' does not exist on type 'never'.
+src/App.tsx(1994,24): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(2007,17): error TS2345: Argument of type '(prev: never[]) => { store_id: any; store_name: any; store_timezone: any; operational_date: any; shift_label: any; type: any; template_id: string; template_version: number; template_snapshot: any; ... 9 more ...; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { store_id: any; store_name: any; store_timezone: any; operational_date: any; shift_label: any; type: any; template_id: string; template_version: number; template_snapshot: any; ... 9 more ...; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ store_id: any; store_name: any; store_timezone: any; operational_date: any; shift_label: any; type: any; template_id: string; template_version: number; template_snapshot: any; status: string; ... 8 more ...; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ store_id: any; store_name: any; store_timezone: any; operational_date: any; shift_label: any; type: any; template_id: string; template_version: number; template_snapshot: any; status: string; ... 8 more ...; id: string; }' is not assignable to type 'never'.
+src/App.tsx(2008,24): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(2012,24): error TS2345: Argument of type 'string' is not assignable to parameter of type 'SetStateAction<null>'.
+src/App.tsx(2016,56): error TS2339: Property 'name' does not exist on type 'never'.
+src/App.tsx(2023,42): error TS7006: Parameter 'runId' implicitly has an 'any' type.
+src/App.tsx(2023,49): error TS7006: Parameter 'itemId' implicitly has an 'any' type.
+src/App.tsx(2023,57): error TS7006: Parameter 'responsePatch' implicitly has an 'any' type.
+src/App.tsx(2025,42): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2026,33): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2029,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2030,36): error TS2339: Property 'responses' does not exist on type 'never'.
+src/App.tsx(2039,21): error TS2339: Property 'responses' does not exist on type 'never'.
+src/App.tsx(2045,33): error TS2339: Property 'template_snapshot' does not exist on type 'never'.
+src/App.tsx(2046,45): error TS7006: Parameter 'it' implicitly has an 'any' type.
+src/App.tsx(2065,34): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2071,22): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2071,53): error TS2339: Property 'source_item_id' does not exist on type 'never'.
+src/App.tsx(2104,17): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2105,30): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2105,47): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2110,21): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2112,23): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2112,50): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2114,34): error TS2339: Property 'linked_run_ids' does not exist on type 'never'.
+src/App.tsx(2114,57): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2117,17): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2119,55): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(2120,50): error TS2339: Property 'owner_name' does not exist on type 'never'.
+src/App.tsx(2121,53): error TS2339: Property 'assignee_name' does not exist on type 'never'.
+src/App.tsx(2122,59): error TS2339: Property 'blocking' does not exist on type 'never'.
+src/App.tsx(2128,23): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2130,21): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2130,42): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2132,23): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2152,27): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(2153,31): error TS2339: Property 'operational_date' does not exist on type 'never'.
+src/App.tsx(2161,27): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(2175,23): error TS2345: Argument of type '(prev: never[]) => { id: string; store_id: never; source_run_id: any; source_run_label: string; source_item_id: any; linked_run_ids: any[]; title: any; description: any; workaround: any; blocking: any; ... 12 more ...; updates: never[]; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { id: string; store_id: never; source_run_id: any; source_run_label: string; source_item_id: any; linked_run_ids: any[]; title: any; description: any; workaround: any; blocking: any; ... 12 more ...; updates: never[]; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ id: string; store_id: never; source_run_id: any; source_run_label: string; source_item_id: any; linked_run_ids: any[]; title: any; description: any; workaround: any; blocking: any; flagged_for_next_opening: boolean; ... 11 more ...; updates: never[]; }[]' is not assignable to type 'never[]'.
+      Type '{ id: string; store_id: never; source_run_id: any; source_run_label: string; source_item_id: any; linked_run_ids: any[]; title: any; description: any; workaround: any; blocking: any; flagged_for_next_opening: boolean; ... 11 more ...; updates: never[]; }' is not assignable to type 'never'.
+src/App.tsx(2177,71): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2177,106): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2178,56): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2178,77): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2182,72): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2191,23): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2193,33): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2197,40): error TS2339: Property 'linked_run_ids' does not exist on type 'never'.
+src/App.tsx(2197,79): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2204,67): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(2205,62): error TS2339: Property 'owner_name' does not exist on type 'never'.
+src/App.tsx(2206,65): error TS2339: Property 'assignee_name' does not exist on type 'never'.
+src/App.tsx(2207,71): error TS2339: Property 'blocking' does not exist on type 'never'.
+src/App.tsx(2211,76): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2211,110): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2223,76): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2225,35): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2228,27): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(2229,31): error TS2339: Property 'operational_date' does not exist on type 'never'.
+src/App.tsx(2237,27): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(2252,71): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2252,106): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2253,74): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2253,108): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2269,41): error TS7006: Parameter 'issueId' implicitly has an 'any' type.
+src/App.tsx(2271,41): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2273,24): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2276,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2279,22): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2279,65): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2283,20): error TS2339: Property 'updates' does not exist on type 'never'.
+src/App.tsx(2295,19): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2295,48): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2295,67): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2306,36): error TS7006: Parameter 'issueId' implicitly has an 'any' type.
+src/App.tsx(2306,45): error TS7006: Parameter 'assigneeName' implicitly has an 'any' type.
+src/App.tsx(2306,59): error TS7006: Parameter 'workaroundText' implicitly has an 'any' type.
+src/App.tsx(2314,13): error TS2339: Property 'workaround' does not exist on type '{ owner_name: any; assignee_name: any; }'.
+src/App.tsx(2318,19): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2319,30): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2319,49): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2322,63): error TS2304: Cannot find name 'sid'.
+src/App.tsx(2331,39): error TS7006: Parameter 'issueId' implicitly has an 'any' type.
+src/App.tsx(2331,48): error TS7006: Parameter 'noteText' implicitly has an 'any' type.
+src/App.tsx(2333,41): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2335,24): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2338,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2340,18): error TS2339: Property 'updates' does not exist on type 'never'.
+src/App.tsx(2351,19): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2352,30): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2352,49): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2366,37): error TS7006: Parameter 'issueId' implicitly has an 'any' type.
+src/App.tsx(2368,41): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2370,24): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2373,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2373,50): error TS2339: Property 'owner_name' does not exist on type 'never'.
+src/App.tsx(2381,20): error TS2339: Property 'updates' does not exist on type 'never'.
+src/App.tsx(2393,19): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2393,48): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2393,67): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2404,36): error TS7006: Parameter 'issueId' implicitly has an 'any' type.
+src/App.tsx(2406,41): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2408,24): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2411,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2416,36): error TS2339: Property 'resolved_at' does not exist on type 'never'.
+src/App.tsx(2417,40): error TS2339: Property 'resolution_note' does not exist on type 'never'.
+src/App.tsx(2423,35): error TS2339: Property 'reopen_history' does not exist on type 'never'.
+src/App.tsx(2425,20): error TS2339: Property 'updates' does not exist on type 'never'.
+src/App.tsx(2437,19): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2437,48): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2437,67): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2449,5): error TS7031: Binding element 'storeId' implicitly has an 'any' type.
+src/App.tsx(2450,5): error TS7031: Binding element 'title' implicitly has an 'any' type.
+src/App.tsx(2451,5): error TS7031: Binding element 'details' implicitly has an 'any' type.
+src/App.tsx(2452,5): error TS7031: Binding element 'workaround' implicitly has an 'any' type.
+src/App.tsx(2453,5): error TS7031: Binding element 'ownerName' implicitly has an 'any' type.
+src/App.tsx(2454,5): error TS7031: Binding element 'blocking' implicitly has an 'any' type.
+src/App.tsx(2455,5): error TS7031: Binding element 'flaggedForOpening' implicitly has an 'any' type.
+src/App.tsx(2459,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2487,19): error TS2345: Argument of type '(prev: never[]) => { store_id: any; source_run_id: null; source_run_label: string; source_item_id: null; linked_run_ids: never[]; title: any; description: any; workaround: any; blocking: boolean; ... 13 more ...; id: string; }[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => { store_id: any; source_run_id: null; source_run_label: string; source_item_id: null; linked_run_ids: never[]; title: any; description: any; workaround: any; blocking: boolean; ... 13 more ...; id: string; }[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type '{ store_id: any; source_run_id: null; source_run_label: string; source_item_id: null; linked_run_ids: never[]; title: any; description: any; workaround: any; blocking: boolean; flagged_for_next_opening: boolean; ... 12 more ...; id: string; }[]' is not assignable to type 'never[]'.
+      Type '{ store_id: any; source_run_id: null; source_run_label: string; source_item_id: null; linked_run_ids: never[]; title: any; description: any; workaround: any; blocking: boolean; flagged_for_next_opening: boolean; ... 12 more ...; id: string; }' is not assignable to type 'never'.
+src/App.tsx(2498,43): error TS7006: Parameter 'runId' implicitly has an 'any' type.
+src/App.tsx(2500,42): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2503,54): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2503,77): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2514,15): error TS2339: Property 'source_run_id' does not exist on type 'never'.
+src/App.tsx(2515,16): error TS2339: Property 'linked_run_ids' does not exist on type 'never'.
+src/App.tsx(2515,38): error TS2339: Property 'linked_run_ids' does not exist on type 'never'.
+src/App.tsx(2518,23): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2519,20): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(2520,35): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2521,45): error TS2339: Property 'blocking' does not exist on type 'never'.
+src/App.tsx(2522,39): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(2523,34): error TS2339: Property 'owner_name' does not exist on type 'never'.
+src/App.tsx(2523,52): error TS2339: Property 'assignee_name' does not exist on type 'never'.
+src/App.tsx(2527,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2543,17): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2543,46): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2543,63): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2545,72): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2558,43): error TS7006: Parameter 'runId' implicitly has an 'any' type.
+src/App.tsx(2558,50): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/App.tsx(2567,42): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2568,33): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2571,28): error TS2339: Property 'displayName' does not exist on type 'never'.
+src/App.tsx(2576,40): error TS2339: Property 'submitted_at' does not exist on type 'never'.
+src/App.tsx(2577,35): error TS2339: Property 'outcome' does not exist on type 'never'.
+src/App.tsx(2582,38): error TS2339: Property 'reopen_history' does not exist on type 'never'.
+src/App.tsx(2587,17): error TS2345: Argument of type '(prev: never[]) => any[]' is not assignable to parameter of type 'SetStateAction<never[]>'.
+  Type '(prev: never[]) => any[]' is not assignable to type '(prevState: never[]) => never[]'.
+    Type 'any[]' is not assignable to type 'never[]'.
+      Type 'any' is not assignable to type 'never'.
+src/App.tsx(2587,46): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2587,63): error TS2698: Spread types may only be created from object types.
+src/App.tsx(2589,72): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2605,42): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2606,11): error TS7034: Variable 'dueToday' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/App.tsx(2607,11): error TS7034: Variable 'overdue' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/App.tsx(2610,13): error TS2339: Property 'due_date' does not exist on type 'never'.
+src/App.tsx(2611,15): error TS2339: Property 'due_date' does not exist on type 'never'.
+src/App.tsx(2612,20): error TS2339: Property 'due_date' does not exist on type 'never'.
+src/App.tsx(2613,20): error TS2339: Property 'due_at' does not exist on type 'never'.
+src/App.tsx(2614,31): error TS2339: Property 'due_at' does not exist on type 'never'.
+src/App.tsx(2621,26): error TS7005: Variable 'dueToday' implicitly has an 'any[]' type.
+src/App.tsx(2621,50): error TS7005: Variable 'overdue' implicitly has an 'any[]' type.
+src/App.tsx(2625,31): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2630,31): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2637,7): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+src/App.tsx(2637,13): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2645,26): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2645,54): error TS2339: Property 'remind_at' does not exist on type 'never'.
+src/App.tsx(2646,28): error TS2339: Property 'remind_at' does not exist on type 'never'.
+src/App.tsx(2646,61): error TS2339: Property 'remind_at' does not exist on type 'never'.
+src/App.tsx(2652,32): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2657,30): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2664,48): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(2665,15): error TS2339: Property 'role' does not exist on type 'never'.
+src/App.tsx(2757,22): error TS2339: Property 'isAnonymous' does not exist on type 'never'.
+src/App.tsx(2760,31): error TS2339: Property 'email' does not exist on type 'never'.
+src/App.tsx(2760,45): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(2762,25): error TS2339: Property 'email' does not exist on type 'never'.
+src/App.tsx(2762,39): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(2835,35): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2837,39): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2883,72): error TS2339: Property 'color' does not exist on type 'never'.
+src/App.tsx(2884,34): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ layers: LucideIcon; home: LucideIcon; shopping: LucideIcon; compass: LucideIcon; rocket: LucideIcon; heart: LucideIcon; book: LucideIcon; briefcase: LucideIcon; }'.
+src/App.tsx(2884,50): error TS2339: Property 'icon' does not exist on type 'never'.
+src/App.tsx(2886,82): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2888,28): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(2888,45): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2888,53): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(2893,31): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2895,46): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(2911,56): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(2990,32): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(2995,36): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(3006,34): error TS7006: Parameter 'listId' implicitly has an 'any' type.
+src/App.tsx(3019,48): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(3019,71): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3022,67): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3027,34): error TS7006: Parameter 'updates' implicitly has an 'any' type.
+src/App.tsx(3027,74): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3028,67): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3029,32): error TS7006: Parameter 'titles' implicitly has an 'any' type.
+src/App.tsx(3029,69): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3031,32): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(3033,69): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3034,19): error TS2322: Type '{ list: never; tasks: never[]; showCompleted: boolean; onToggleShowCompleted: () => void; isCelebrating: boolean; onBack: () => void; onUpdateList: (updates: any) => Promise<void>; onDeleteList: () => Promise<...>; ... 5 more ...; onToast: (message: any, options?: {}) => void; }' is not assignable to type 'IntrinsicAttributes & { list: any; tasks: any; showCompleted: any; onToggleShowCompleted: any; isCelebrating: any; onBack: any; onUpdateList: any; onDeleteList: any; ... 4 more ...; onOpenShare: any; }'.
+  Property 'onToast' does not exist on type 'IntrinsicAttributes & { list: any; tasks: any; showCompleted: any; onToggleShowCompleted: any; isCelebrating: any; onBack: any; onUpdateList: any; onDeleteList: any; ... 4 more ...; onOpenShare: any; }'.
+src/App.tsx(3053,19): error TS2322: Type '{ operationalTemplates: { id: string; type: string; version: number; title: string; description: string; sections: { id: string; title: string; items: ({ id: string; title: string; instructions: string; ... 4 more ...; min_acceptable?: undefined; } | { ...; })[]; }[]; }[]; ... 5 more ...; onUseTemplate: (tpl: any) =...' is not assignable to type 'IntrinsicAttributes & { operationalTemplates: any; onStartRun: any; onOpenCreateList: any; onLoadDemoData: any; hasLists: any; onUseTemplate: any; }'.
+  Property 'stores' does not exist on type 'IntrinsicAttributes & { operationalTemplates: any; onStartRun: any; onOpenCreateList: any; onLoadDemoData: any; hasLists: any; onUseTemplate: any; }'.
+src/App.tsx(3054,32): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(3078,32): error TS7006: Parameter 'type' implicitly has an 'any' type.
+src/App.tsx(3079,31): error TS7006: Parameter 'runId' implicitly has an 'any' type.
+src/App.tsx(3104,54): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(3104,77): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(3105,55): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(3105,78): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(3119,31): error TS7006: Parameter 'targetRunId' implicitly has an 'any' type.
+src/App.tsx(3120,38): error TS7006: Parameter 'itemId' implicitly has an 'any' type.
+src/App.tsx(3120,46): error TS7006: Parameter 'patch' implicitly has an 'any' type.
+src/App.tsx(3121,55): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3128,73): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3129,33): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/App.tsx(3129,79): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3228,40): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3228,57): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3230,52): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(3233,22): error TS7006: Parameter 'runId' implicitly has an 'any' type.
+src/App.tsx(3253,51): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3258,45): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(3261,31): error TS7006: Parameter 'uid' implicitly has an 'any' type.
+src/App.tsx(3262,34): error TS7006: Parameter 'uid' implicitly has an 'any' type.
+src/App.tsx(3273,17): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{}'.
+src/App.tsx(3273,38): error TS2339: Property 'list_id' does not exist on type 'never'.
+src/App.tsx(3274,32): error TS2339: Property 'uid' does not exist on type 'never'.
+src/App.tsx(3276,22): error TS7006: Parameter 'updates' implicitly has an 'any' type.
+src/App.tsx(3276,64): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(3291,69): error TS2339: Property 'message' does not exist on type 'never'.
+src/App.tsx(3293,20): error TS2339: Property 'onUndo' does not exist on type 'never'.
+src/App.tsx(3296,36): error TS2339: Property 'onUndo' does not exist on type 'never'.
+src/App.tsx(3306,20): error TS2339: Property 'onRetry' does not exist on type 'never'.
+src/App.tsx(3309,36): error TS2339: Property 'onRetry' does not exist on type 'never'.
+src/App.tsx(3336,3): error TS7031: Binding element 'operationalTemplates' implicitly has an 'any' type.
+src/App.tsx(3337,3): error TS7031: Binding element 'onStartRun' implicitly has an 'any' type.
+src/App.tsx(3338,3): error TS7031: Binding element 'onOpenCreateList' implicitly has an 'any' type.
+src/App.tsx(3339,3): error TS7031: Binding element 'onLoadDemoData' implicitly has an 'any' type.
+src/App.tsx(3340,3): error TS7031: Binding element 'hasLists' implicitly has an 'any' type.
+src/App.tsx(3341,3): error TS7031: Binding element 'onUseTemplate' implicitly has an 'any' type.
+src/App.tsx(3365,38): error TS7006: Parameter 'tpl' implicitly has an 'any' type.
+src/App.tsx(3366,53): error TS7006: Parameter 'acc' implicitly has an 'any' type.
+src/App.tsx(3366,58): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/App.tsx(3368,16): error TS7006: Parameter 'acc' implicitly has an 'any' type.
+src/App.tsx(3368,21): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/App.tsx(3368,49): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3482,51): error TS2339: Property 'version' does not exist on type 'never'.
+src/App.tsx(3484,78): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(3496,27): error TS2339: Property 'sections' does not exist on type 'never'.
+src/App.tsx(3496,41): error TS7006: Parameter 'sec' implicitly has an 'any' type.
+src/App.tsx(3502,37): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/App.tsx(3547,43): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(3553,29): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(3567,3): error TS7031: Binding element 'stores' implicitly has an 'any' type.
+src/App.tsx(3568,3): error TS7031: Binding element 'activeStore' implicitly has an 'any' type.
+src/App.tsx(3569,3): error TS7031: Binding element 'onSelectStore' implicitly has an 'any' type.
+src/App.tsx(3570,3): error TS7031: Binding element 'runs' implicitly has an 'any' type.
+src/App.tsx(3571,3): error TS7031: Binding element 'issues' implicitly has an 'any' type.
+src/App.tsx(3572,3): error TS7031: Binding element 'activeRole' implicitly has an 'any' type.
+src/App.tsx(3573,3): error TS7031: Binding element 'onChangeRole' implicitly has an 'any' type.
+src/App.tsx(3574,3): error TS7031: Binding element 'onStartRun' implicitly has an 'any' type.
+src/App.tsx(3575,3): error TS7031: Binding element 'onOpenRun' implicitly has an 'any' type.
+src/App.tsx(3576,3): error TS7031: Binding element 'onLoadStoreDemo' implicitly has an 'any' type.
+src/App.tsx(3577,3): error TS7031: Binding element 'onCreateStore' implicitly has an 'any' type.
+src/App.tsx(3578,3): error TS7031: Binding element 'isDemo' implicitly has an 'any' type.
+src/App.tsx(3579,3): error TS7031: Binding element 'myRoleLabel' implicitly has an 'any' type.
+src/App.tsx(3580,3): error TS7031: Binding element 'canInvite' implicitly has an 'any' type.
+src/App.tsx(3581,3): error TS7031: Binding element 'onCreateInvite' implicitly has an 'any' type.
+src/App.tsx(3582,3): error TS7031: Binding element 'invitePanelCode' implicitly has an 'any' type.
+src/App.tsx(3583,3): error TS7031: Binding element 'onClearInvitePanel' implicitly has an 'any' type.
+src/App.tsx(3584,3): error TS7031: Binding element 'onJoinStore' implicitly has an 'any' type.
+src/App.tsx(3585,3): error TS7031: Binding element 'onAcknowledgeIssue' implicitly has an 'any' type.
+src/App.tsx(3586,3): error TS7031: Binding element 'onAssignIssue' implicitly has an 'any' type.
+src/App.tsx(3587,3): error TS7031: Binding element 'onAddIssueUpdate' implicitly has an 'any' type.
+src/App.tsx(3588,3): error TS7031: Binding element 'onResolveIssue' implicitly has an 'any' type.
+src/App.tsx(3589,3): error TS7031: Binding element 'onReopenIssue' implicitly has an 'any' type.
+src/App.tsx(3590,3): error TS7031: Binding element 'onCreateManualIssue' implicitly has an 'any' type.
+src/App.tsx(3607,35): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(3624,25): error TS7006: Parameter 'r' implicitly has an 'any' type.
+src/App.tsx(3629,27): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3634,27): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3638,6): error TS7006: Parameter 'r' implicitly has an 'any' type.
+src/App.tsx(3641,6): error TS7006: Parameter 'r' implicitly has an 'any' type.
+src/App.tsx(3644,33): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(3812,36): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/App.tsx(3851,53): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3877,44): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3885,44): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3893,44): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3906,40): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(3908,46): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(4027,39): error TS7006: Parameter 'issue' implicitly has an 'any' type.
+src/App.tsx(4034,32): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/App.tsx(4034,38): error TS7006: Parameter 'workaround' implicitly has an 'any' type.
+src/App.tsx(4035,35): error TS7006: Parameter 'text' implicitly has an 'any' type.
+src/App.tsx(4036,33): error TS7006: Parameter 'note' implicitly has an 'any' type.
+src/App.tsx(4037,32): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/App.tsx(4060,47): error TS7006: Parameter 'issue' implicitly has an 'any' type.
+src/App.tsx(4067,36): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/App.tsx(4067,42): error TS7006: Parameter 'workaround' implicitly has an 'any' type.
+src/App.tsx(4068,39): error TS7006: Parameter 'text' implicitly has an 'any' type.
+src/App.tsx(4069,37): error TS7006: Parameter 'note' implicitly has an 'any' type.
+src/App.tsx(4070,36): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/App.tsx(4094,33): error TS7006: Parameter 'run' implicitly has an 'any' type.
+src/App.tsx(4203,3): error TS7031: Binding element 'title' implicitly has an 'any' type.
+src/App.tsx(4204,3): error TS7031: Binding element 'subtitle' implicitly has an 'any' type.
+src/App.tsx(4205,3): error TS7031: Binding element 'type' implicitly has an 'any' type.
+src/App.tsx(4206,3): error TS7031: Binding element 'run' implicitly has an 'any' type.
+src/App.tsx(4209,3): error TS7031: Binding element 'onStart' implicitly has an 'any' type.
+src/App.tsx(4210,3): error TS7031: Binding element 'onOpenRun' implicitly has an 'any' type.
+src/App.tsx(4230,30): error TS18047: 'evalResult' is possibly 'null'.
+src/App.tsx(4230,57): error TS18047: 'evalResult' is possibly 'null'.
+src/App.tsx(4293,25): error TS7031: Binding element 'label' implicitly has an 'any' type.
+src/App.tsx(4293,32): error TS7031: Binding element 'tone' implicitly has an 'any' type.
+src/App.tsx(4314,3): error TS7031: Binding element 'issue' implicitly has an 'any' type.
+src/App.tsx(4316,3): error TS7031: Binding element 'onOpenRun' implicitly has an 'any' type.
+src/App.tsx(4317,3): error TS7031: Binding element 'onAcknowledge' implicitly has an 'any' type.
+src/App.tsx(4318,3): error TS7031: Binding element 'onAssign' implicitly has an 'any' type.
+src/App.tsx(4319,3): error TS7031: Binding element 'onAddUpdate' implicitly has an 'any' type.
+src/App.tsx(4320,3): error TS7031: Binding element 'onResolve' implicitly has an 'any' type.
+src/App.tsx(4321,3): error TS7031: Binding element 'onReopen' implicitly has an 'any' type.
+src/App.tsx(4342,44): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(4433,29): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(4435,49): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(4438,25): error TS2339: Property 'type' does not exist on type 'never'.
+src/App.tsx(4438,74): error TS2339: Property 'operational_date' does not exist on type 'never'.
+src/App.tsx(4515,39): error TS7006: Parameter 'upd' implicitly has an 'any' type.
+src/App.tsx(4520,46): error TS7006: Parameter 're' implicitly has an 'any' type.
+src/App.tsx(4520,50): error TS7006: Parameter 'idx' implicitly has an 'any' type.
+src/App.tsx(4699,3): error TS7031: Binding element 'type' implicitly has an 'any' type.
+src/App.tsx(4700,3): error TS7031: Binding element 'stores' implicitly has an 'any' type.
+src/App.tsx(4701,3): error TS7031: Binding element 'initialStoreId' implicitly has an 'any' type.
+src/App.tsx(4702,3): error TS7031: Binding element 'existingRuns' implicitly has an 'any' type.
+src/App.tsx(4704,3): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+src/App.tsx(4705,3): error TS7031: Binding element 'onStart' implicitly has an 'any' type.
+src/App.tsx(4706,3): error TS7031: Binding element 'onResume' implicitly has an 'any' type.
+src/App.tsx(4709,38): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/App.tsx(4728,6): error TS7006: Parameter 'r' implicitly has an 'any' type.
+src/App.tsx(4734,63): error TS2339: Property 'store_id' does not exist on type 'never'.
+src/App.tsx(4736,25): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(4778,28): error TS7006: Parameter 's' implicitly has an 'any' type.
+src/App.tsx(4828,32): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(4829,28): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(4850,36): error TS7006: Parameter 'mr' implicitly has an 'any' type.
+src/App.tsx(4903,3): error TS7031: Binding element 'run' implicitly has an 'any' type.
+src/App.tsx(4906,3): error TS7031: Binding element 'activeRole' implicitly has an 'any' type.
+src/App.tsx(4907,3): error TS7031: Binding element 'onChangeRole' implicitly has an 'any' type.
+src/App.tsx(4908,3): error TS7031: Binding element 'isDemo' implicitly has an 'any' type.
+src/App.tsx(4909,3): error TS7031: Binding element 'onBack' implicitly has an 'any' type.
+src/App.tsx(4910,3): error TS7031: Binding element 'onOpenRun' implicitly has an 'any' type.
+src/App.tsx(4911,3): error TS7031: Binding element 'onUpdateResponse' implicitly has an 'any' type.
+src/App.tsx(4912,3): error TS7031: Binding element 'onAcknowledgeIssue' implicitly has an 'any' type.
+src/App.tsx(4913,3): error TS7031: Binding element 'onAssignIssue' implicitly has an 'any' type.
+src/App.tsx(4914,3): error TS7031: Binding element 'onAddIssueUpdate' implicitly has an 'any' type.
+src/App.tsx(4915,3): error TS7031: Binding element 'onResolveIssue' implicitly has an 'any' type.
+src/App.tsx(4916,3): error TS7031: Binding element 'onReopenIssue' implicitly has an 'any' type.
+src/App.tsx(4917,3): error TS7031: Binding element 'onSubmitRun' implicitly has an 'any' type.
+src/App.tsx(4918,3): error TS7031: Binding element 'onReopenRun' implicitly has an 'any' type.
+src/App.tsx(4927,39): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(4936,30): error TS7006: Parameter 'itemId' implicitly has an 'any' type.
+src/App.tsx(5064,27): error TS2322: Type 'unknown' is not assignable to type 'ReactNode'.
+src/App.tsx(5080,27): error TS2322: Type 'unknown' is not assignable to type 'ReactNode'.
+src/App.tsx(5101,63): error TS7006: Parameter 'snap' implicitly has an 'any' type.
+src/App.tsx(5102,65): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5103,54): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5130,58): error TS2339: Property 'resolved_by' does not exist on type 'never'.
+src/App.tsx(5131,44): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5148,38): error TS7006: Parameter 'entry' implicitly has an 'any' type.
+src/App.tsx(5148,45): error TS7006: Parameter 'i' implicitly has an 'any' type.
+src/App.tsx(5173,28): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5177,63): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5178,28): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/App.tsx(5178,34): error TS7006: Parameter 'workaround' implicitly has an 'any' type.
+src/App.tsx(5178,69): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5179,31): error TS7006: Parameter 'text' implicitly has an 'any' type.
+src/App.tsx(5179,63): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5180,29): error TS7006: Parameter 'note' implicitly has an 'any' type.
+src/App.tsx(5180,59): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5181,28): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/App.tsx(5181,59): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5190,24): error TS7006: Parameter 'section' implicitly has an 'any' type.
+src/App.tsx(5197,43): error TS7006: Parameter 'item' implicitly has an 'any' type.
+src/App.tsx(5437,79): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5440,66): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5441,62): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(5442,61): error TS2339: Property 'description' does not exist on type 'never'.
+src/App.tsx(5443,61): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(5445,51): error TS2339: Property 'owner_name' does not exist on type 'never'.
+src/App.tsx(5445,77): error TS2339: Property 'assignee_name' does not exist on type 'never'.
+src/App.tsx(5446,73): error TS2339: Property 'blocking' does not exist on type 'never'.
+src/App.tsx(5457,50): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5457,65): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5458,55): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(5459,40): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5469,70): error TS2339: Property 'id' does not exist on type 'never'.
+src/App.tsx(5474,79): error TS2339: Property 'title' does not exist on type 'never'.
+src/App.tsx(5475,43): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(5475,82): error TS2339: Property 'workaround' does not exist on type 'never'.
+src/App.tsx(5479,44): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5484,43): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5485,61): error TS2339: Property 'resolved_by' does not exist on type 'never'.
+src/App.tsx(5487,48): error TS2339: Property 'status' does not exist on type 'never'.
+src/App.tsx(5688,25): error TS7034: Variable 'flaggedItems' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/App.tsx(5689,37): error TS7006: Parameter 'sec' implicitly has an 'any' type.
+src/App.tsx(5690,48): error TS7006: Parameter 'it' implicitly has an 'any' type.
+src/App.tsx(5707,24): error TS7005: Variable 'flaggedItems' implicitly has an 'any[]' type.
+src/App.tsx(5818,30): error TS7031: Binding element 'placeholder' implicitly has an 'any' type.
+src/App.tsx(5818,43): error TS7031: Binding element 'onAdd' implicitly has an 'any' type.
+src/App.tsx(5821,25): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(5832,24): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(5838,15): error TS7006: Parameter 'l' implicitly has an 'any' type.
+src/App.tsx(5876,20): error TS7031: Binding element 'task' implicitly has an 'any' type.
+src/App.tsx(5876,26): error TS7031: Binding element 'listBadge' implicitly has an 'any' type.
+src/App.tsx(5876,37): error TS7031: Binding element 'onNavigateList' implicitly has an 'any' type.
+src/App.tsx(5876,53): error TS7031: Binding element 'onToggle' implicitly has an 'any' type.
+src/App.tsx(5876,63): error TS7031: Binding element 'onOpen' implicitly has an 'any' type.
+src/App.tsx(5876,71): error TS7031: Binding element 'onDelete' implicitly has an 'any' type.
+src/App.tsx(5977,3): error TS7031: Binding element 'list' implicitly has an 'any' type.
+src/App.tsx(5978,3): error TS7031: Binding element 'currentUserUid' implicitly has an 'any' type.
+src/App.tsx(5979,3): error TS7031: Binding element 'isLocalMode' implicitly has an 'any' type.
+src/App.tsx(5980,3): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+src/App.tsx(5981,3): error TS7031: Binding element 'onAddMember' implicitly has an 'any' type.
+src/App.tsx(5982,3): error TS7031: Binding element 'onRemoveMember' implicitly has an 'any' type.
+src/App.tsx(6001,25): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(6067,29): error TS7006: Parameter 'uid' implicitly has an 'any' type.
+src/App.tsx(6152,28): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+src/App.tsx(6152,37): error TS7031: Binding element 'onCreate' implicitly has an 'any' type.
+src/App.tsx(6158,25): error TS7006: Parameter 'e' implicitly has an 'any' type.
+src/App.tsx(6283,28): error TS7006: Parameter 'iso' implicitly has an 'any' type.
+src/App.tsx(6286,14): error TS7006: Parameter 'n' implicitly has an 'any' type.
+src/App.tsx(6289,29): error TS7031: Binding element 'task' implicitly has an 'any' type.
+src/App.tsx(6289,35): error TS7031: Binding element 'list' implicitly has an 'any' type.
+src/App.tsx(6289,41): error TS7031: Binding element 'userUid' implicitly has an 'any' type.
+src/App.tsx(6289,50): error TS7031: Binding element 'onClose' implicitly has an 'any' type.
+src/App.tsx(6289,59): error TS7031: Binding element 'onUpdate' implicitly has an 'any' type.
+src/App.tsx(6289,69): error TS7031: Binding element 'onToggleComplete' implicitly has an 'any' type.
+src/App.tsx(6289,87): error TS7031: Binding element 'onDelete' implicitly has an 'any' type.
+src/App.tsx(6343,26): error TS7006: Parameter 'nextDate' implicitly has an 'any' type.
+src/App.tsx(6343,36): error TS7006: Parameter 'nextTime' implicitly has an 'any' type.
+src/App.tsx(6531,46): error TS7006: Parameter 'uid' implicitly has an 'any' type.
+src/App.tsx(6590,3): error TS7031: Binding element 'todayTasks' implicitly has an 'any' type.
+src/App.tsx(6591,3): error TS7031: Binding element 'overdueTasks' implicitly has an 'any' type.
+src/App.tsx(6592,3): error TS7031: Binding element 'reminderTasks' implicitly has an 'any' type.
+src/App.tsx(6593,3): error TS7031: Binding element 'lists' implicitly has an 'any' type.
+src/App.tsx(6594,3): error TS7031: Binding element 'listMap' implicitly has an 'any' type.
+src/App.tsx(6595,3): error TS7031: Binding element 'onToggleTask' implicitly has an 'any' type.
+src/App.tsx(6596,3): error TS7031: Binding element 'onOpenTask' implicitly has an 'any' type.
+src/App.tsx(6597,3): error TS7031: Binding element 'onDeleteTask' implicitly has an 'any' type.
+src/App.tsx(6598,3): error TS7031: Binding element 'onAddTasks' implicitly has an 'any' type.
+src/App.tsx(6599,3): error TS7031: Binding element 'onOpenCreateList' implicitly has an 'any' type.
+src/App.tsx(6600,3): error TS7031: Binding element 'onLoadDemoData' implicitly has an 'any' type.
+src/App.tsx(6601,3): error TS7031: Binding element 'onNavigateList' implicitly has an 'any' type.
+src/App.tsx(6606,61): error TS7006: Parameter 'l' implicitly has an 'any' type.
+src/App.tsx(6634,21): error TS7006: Parameter 'lines' implicitly has an 'any' type.
+src/App.tsx(6649,27): error TS7006: Parameter 'l' implicitly has an 'any' type.
+src/App.tsx(6670,33): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(6718,32): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(6741,30): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(6792,24): error TS7031: Binding element 'lists' implicitly has an 'any' type.
+src/App.tsx(6792,31): error TS7031: Binding element 'tasks' implicitly has an 'any' type.
+src/App.tsx(6792,38): error TS7031: Binding element 'onSelectList' implicitly has an 'any' type.
+src/App.tsx(6792,52): error TS7031: Binding element 'onOpenCreateList' implicitly has an 'any' type.
+src/App.tsx(6792,70): error TS7031: Binding element 'onLoadDemoData' implicitly has an 'any' type.
+src/App.tsx(6839,23): error TS7006: Parameter 'list' implicitly has an 'any' type.
+src/App.tsx(6841,30): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ layers: LucideIcon; home: LucideIcon; shopping: LucideIcon; compass: LucideIcon; rocket: LucideIcon; heart: LucideIcon; book: LucideIcon; briefcase: LucideIcon; }'.
+src/App.tsx(6842,45): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(6843,54): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(6901,3): error TS7031: Binding element 'list' implicitly has an 'any' type.
+src/App.tsx(6902,3): error TS7031: Binding element 'tasks' implicitly has an 'any' type.
+src/App.tsx(6903,3): error TS7031: Binding element 'showCompleted' implicitly has an 'any' type.
+src/App.tsx(6904,3): error TS7031: Binding element 'onToggleShowCompleted' implicitly has an 'any' type.
+src/App.tsx(6905,3): error TS7031: Binding element 'isCelebrating' implicitly has an 'any' type.
+src/App.tsx(6906,3): error TS7031: Binding element 'onBack' implicitly has an 'any' type.
+src/App.tsx(6907,3): error TS7031: Binding element 'onUpdateList' implicitly has an 'any' type.
+src/App.tsx(6908,3): error TS7031: Binding element 'onDeleteList' implicitly has an 'any' type.
+src/App.tsx(6909,3): error TS7031: Binding element 'onAddTasks' implicitly has an 'any' type.
+src/App.tsx(6910,3): error TS7031: Binding element 'onToggleTask' implicitly has an 'any' type.
+src/App.tsx(6911,3): error TS7031: Binding element 'onOpenTask' implicitly has an 'any' type.
+src/App.tsx(6912,3): error TS7031: Binding element 'onDeleteTask' implicitly has an 'any' type.
+src/App.tsx(6913,3): error TS7031: Binding element 'onOpenShare' implicitly has an 'any' type.
+src/App.tsx(6926,20): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ layers: LucideIcon; home: LucideIcon; shopping: LucideIcon; compass: LucideIcon; rocket: LucideIcon; heart: LucideIcon; book: LucideIcon; briefcase: LucideIcon; }'.
+src/App.tsx(6928,37): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(6929,40): error TS7006: Parameter 't' implicitly has an 'any' type.
+src/App.tsx(7074,31): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/App.tsx(7113,36): error TS7006: Parameter 'task' implicitly has an 'any' type.
+src/lib/storeOpsLogic.ts(190,30): error TS2345: Argument of type '{ item: ChecklistItem; sectionTitle: string; }' is not assignable to parameter of type 'OutcomeEntry'.
+  Property 'resp' is missing in type '{ item: ChecklistItem; sectionTitle: string; }' but required in type 'OutcomeEntry'.
+src/lib/storeOpsLogic.ts(236,53): error TS2322: Type 'string | undefined' is not assignable to type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+tests/storeOpsLogic.test.ts(23,18): error TS7006: Parameter 'items' implicitly has an 'any' type.
