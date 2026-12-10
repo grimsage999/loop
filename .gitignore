@@ -1,2 +1,6 @@
 node_modules/
 dist/
+firestore-debug.log
+firestore-*.log
+*.local
+.DS_Store
