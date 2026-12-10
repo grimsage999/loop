@@ -1042,6 +1042,10 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [isLocalMode, setIsLocalMode] = useState(!isFirebaseConfigured);
   const [authFatal, setAuthFatal] = useState(null);
+  // Demo mode: an in-memory sample store anyone can explore without an account.
+  // Nothing is read from or written to Firebase while it is active.
+  const [demoMode, setDemoMode] = useState(false);
+  const demoModeRef = useRef(false);
 
   // Core Data State
   const [lists, setLists] = useState([]);
@@ -1118,6 +1122,10 @@ export default function App() {
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       if (!isMounted) return;
+      if (demoModeRef.current) {
+        setAuthReady(true);
+        return;
+      }
       if (firebaseUser) {
         setUser(firebaseUser);
         setIsLocalMode(false);
@@ -1867,6 +1875,53 @@ export default function App() {
   // ==========================================================================  // ==========================================================================
   // 3B. STORE OPERATIONS MUTATIONS (Stores, Runs, Responses, Issues, Handoffs)
   // ==========================================================================
+  const enterDemoMode = () => {
+    const demoUid = 'demo-user';
+    const storeSeed = buildStoreOpsDemoSeed(demoUid);
+    const listSeed = buildDemoSeedData(demoUid);
+    demoModeRef.current = true;
+    setDemoMode(true);
+    setIsLocalMode(true);
+    setUser({ uid: demoUid, displayName: 'Demo Manager', isAnonymous: true, isDemo: true } as any);
+    setStores(storeSeed.stores as any);
+    setRuns(storeSeed.runs as any);
+    setIssues(storeSeed.issues as any);
+    setLists(listSeed.lists as any);
+    setTasks(listSeed.tasks as any);
+    setSelectedStoreId(storeSeed.stores[0].id);
+    setActiveOpsRole('manager');
+    setActiveDestination('store-ops');
+    setLoadingData(false);
+    setAuthReady(true);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('demo', '1');
+      window.history.replaceState(null, '', url.toString());
+    } catch {
+      /* non-browser environment */
+    }
+  };
+
+  const exitDemoMode = () => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('demo');
+      window.location.replace(url.toString());
+    } catch {
+      window.location.reload();
+    }
+  };
+
+  // Shareable demo link: /?demo=1 opens straight into the sample store.
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get('demo') === '1') enterDemoMode();
+    } catch {
+      /* non-browser environment */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleLoadStoreDemo = async () => {
     if (!user) return;
     const { stores: demoStores, runs: demoRuns, issues: demoIssues } = buildStoreOpsDemoSeed(
@@ -2674,6 +2729,7 @@ export default function App() {
       <AuthGate
         auth={auth}
         authFatal={authFatal}
+        onTryDemo={enterDemoMode}
       />
     );
   }
@@ -2682,7 +2738,7 @@ export default function App() {
   // cloud deployment when backend configuration is absent or malformed.
   // Demo mode remains fully available in development builds and when a
   // signed-in user explicitly chooses guest mode in a configured build.
-  if (import.meta.env.PROD && isLocalMode) {
+  if (import.meta.env.PROD && isLocalMode && !demoMode) {
     return (
       <main className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-6 font-sans antialiased">
         <div className="max-w-md w-full bg-white border border-[#E6E2D8] rounded-2xl p-8 shadow-sm">
@@ -2697,29 +2753,6 @@ export default function App() {
             To deploy Loop, configure the <code className="bg-[#F3F1EC] px-1 rounded">VITE_FIREBASE_CONFIG</code> environment
             variable with valid Firebase web-app credentials and rebuild. See
             the project README for the required configuration keys.
-          </p>
-        </div>
-      </main>
-    );
-  }
-  // Production release guard: a production build without valid backend configuration must
-  // block entirely rather than present ephemeral demo data as if it were cloud-backed.
-  if (import.meta.env.PROD && isLocalMode) {
-    return (
-      <main className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-6">
-        <div className="max-w-md w-full bg-white border border-[#E6E2D8] rounded-2xl shadow-sm p-8 text-center">
-          <div className="mx-auto mb-5 w-12 h-12 rounded-xl bg-[#E05A47]/10 flex items-center justify-center">
-            <AlertTriangle className="w-6 h-6 text-[#E05A47]" />
-          </div>
-          <h1 className="text-xl font-bold mb-2">Not configured for cloud use</h1>
-          <p className="text-sm text-[#5C5954] leading-relaxed mb-3">
-            This production build of Loop was released without backend credentials, so sign-in
-            and data persistence are unavailable.
-          </p>
-          <p className="text-xs text-[#8A857C] leading-relaxed">
-            The operator must deploy with a valid <code className="text-[#5C5954]">VITE_FIREBASE_CONFIG</code>{' '}
-            environment variable and rebuild.
-            {firebaseConfigError ? ` (${firebaseConfigError})` : null}
           </p>
         </div>
       </main>
@@ -2744,11 +2777,11 @@ export default function App() {
             {user && (
               <button
                 type="button"
-                onClick={() => signOutUser(auth)}
+                onClick={() => (demoMode ? exitDemoMode() : signOutUser(auth))}
                 className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-[#5C5954] hover:text-[#1C1B1A] transition-colors shrink-0"
-                title="Sign out"
+                title={demoMode ? 'Exit demo' : 'Sign out'}
               >
-                Sign out
+                {demoMode ? 'Exit demo' : 'Sign out'}
               </button>
             )}
           </div>
@@ -2937,7 +2970,7 @@ export default function App() {
                 isLocalMode ? 'bg-amber-500' : 'bg-emerald-600'
               }`}
             />
-            <span>{isLocalMode ? 'Local Session Mode' : 'Cloud Synced'}</span>
+            <span>{demoMode ? 'Demo — nothing is saved' : isLocalMode ? 'Local Session Mode' : 'Cloud Synced'}</span>
           </div>
         </div>
       </aside>
@@ -2947,7 +2980,24 @@ export default function App() {
       {/* ==================================================================== */}
       <main className="flex-1 md:pl-64 pb-24 md:pb-12">
         {/* Local Mode Notice Banner */}
-        {isLocalMode && (
+        {demoMode && (
+          <div className="sticky top-0 z-30 bg-[#1C1B1A] text-white px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong className="text-[#F3A493]">Demo mode</strong> · Sample store with a real closing → handoff →
+              opening story. Click anything — changes vanish when you leave.
+            </span>
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exitDemoMode}
+                className="px-3 py-1 rounded-lg bg-[#E05A47] hover:bg-[#c94d3c] font-medium"
+              >
+                Use Loop for my store
+              </button>
+            </span>
+          </div>
+        )}
+        {isLocalMode && !demoMode && (
           <div className="bg-amber-50 border-b border-amber-200/80 px-4 py-2 text-xs text-amber-900 flex items-center justify-between gap-2">
             <span>
               <strong>Local Demo Mode:</strong>{' '}

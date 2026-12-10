@@ -13,7 +13,8 @@
     "test:multiuser": "bunx firebase-tools emulators:exec --project loop-emulator --only firestore,auth \"bun test tests/multiuser.test.mjs\"",
     "test:emulator": "bunx firebase-tools emulators:exec --project loop-emulator --only firestore,auth \"bun test tests/rules.test.mjs tests/multiuser.test.mjs\"",
     "verify": "bash scripts/verify.sh",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test:cloud": "bun scripts/cloud-smoke.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
