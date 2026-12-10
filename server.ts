@@ -16,6 +16,101 @@ const mode: Mode =
  */
 app.get("/api/hello-zo", (c) => c.json({ msg: "Hello from Zo" }));
 
+// ---- Pilot access gate (private preview) ----
+// When LOOP_PILOT_GATE_SECRET is set, all non-gate requests require a signed session cookie.
+// Grant access via POST /api/pilot-access { "code": <LOOP_PILOT_GATE_CODE> }.
+const PILOT_GATE_SECRET = process.env.LOOP_PILOT_GATE_SECRET || "";
+const PILOT_GATE_CODE = process.env.LOOP_PILOT_GATE_CODE || "";
+const PILOT_GATE_TTL_MS = 12 * 60 * 60 * 1000;
+const gateEnabled = !!PILOT_GATE_SECRET;
+
+function hmacHex(data: string): string {
+  const hasher = new Bun.CryptoHasher("sha256", PILOT_GATE_SECRET);
+  hasher.update(data);
+  return hasher.digest("hex");
+}
+
+function makePilotCookie(): string {
+  const exp = Date.now() + PILOT_GATE_TTL_MS;
+  return `${exp}.${hmacHex("pilot:" + exp)}`;
+}
+
+function verifyPilotCookie(value: string | undefined): boolean {
+  if (!value) return false;
+  const dot = value.lastIndexOf(".");
+  if (dot <= 0) return false;
+  const expStr = value.slice(0, dot);
+  const sig = value.slice(dot + 1);
+  const exp = Number(expStr);
+  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  const expected = hmacHex("pilot:" + expStr);
+  if (sig.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < sig.length; i++) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
+
+function pilotGatePage(): Response {
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Loop — Pilot Preview</title>
+<style>
+body{font-family:ui-serif,Georgia,serif;background:#FAF9F6;color:#1C1B1A;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;padding:24px;}
+.card{background:#fff;border:1px solid #E6E2D8;border-radius:16px;padding:32px;max-width:380px;width:100%;box-shadow:0 1px 3px rgba(28,27,26,.06);}
+h1{font-size:22px;margin:0 0 6px;} p.sub{font-size:14px;color:#5C5954;margin:0 0 20px;}
+input{width:100%;padding:12px 14px;border:1px solid #E6E2D8;border-radius:12px;font-size:15px;margin-bottom:12px;box-sizing:border-box;}
+input:focus{outline:2px solid #E05A47;outline-offset:1px;}
+button{width:100%;padding:12px;border:none;border-radius:12px;background:#E05A47;color:#fff;font-weight:600;font-size:15px;cursor:pointer;}
+button:hover{background:#c94a38;}
+.err{display:none;background:#FBEAE7;color:#A63A2B;font-size:13px;padding:10px 12px;border-radius:10px;margin-bottom:12px;}
+</style></head>
+<body><form class="card" id="f">
+<h1>Loop pilot preview</h1>
+<p class="sub">Enter the access code to continue.</p>
+<div class="err" id="e">Incorrect code. Try again.</div>
+<input id="c" type="password" autocomplete="off" placeholder="Access code" aria-label="Access code"/>
+<button type="submit">Continue</button>
+</form>
+<script>
+document.getElementById('f').addEventListener('submit',async(ev)=>{
+ev.preventDefault();
+const r=await fetch('/api/pilot-access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('c').value})});
+if(r.ok){location.reload();}else{document.getElementById('e').style.display='block';}
+});
+</script></body></html>`;
+  return new Response(html, { status: 401, headers: { "Content-Type": "text/html", "Cache-Control": "no-store" } });
+}
+
+if (gateEnabled) {
+  app.post("/api/pilot-access", async (c) => {
+    let code = "";
+    try {
+      const body = await c.req.json();
+      code = String(body?.code ?? "");
+    } catch {
+      return c.json({ ok: false }, 400);
+    }
+    if (!PILOT_GATE_CODE || code !== PILOT_GATE_CODE) {
+      return c.json({ ok: false }, 401);
+    }
+    const cookie = makePilotCookie();
+    c.header("Set-Cookie", `loop_pilot_gate=${cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(PILOT_GATE_TTL_MS / 1000)}`);
+    return c.json({ ok: true });
+  });
+
+  app.use("*", async (c, next) => {
+    const path = c.req.path;
+    if (path === "/api/pilot-access") return next();
+    if (path.startsWith("/api/")) return c.json({ error: "Unauthorized" }, 401);
+    const raw = c.req.header("Cookie") || "";
+    const m = raw.match(/(?:^|;\s*)loop_pilot_gate=([^;]+)/);
+    const value = m ? decodeURIComponent(m[1]) : undefined;
+    if (!verifyPilotCookie(value)) return pilotGatePage();
+    return next();
+  });
+}
+// ---- End pilot access gate ----
+
 if (mode === "production") {
   configureProduction(app);
 } else {

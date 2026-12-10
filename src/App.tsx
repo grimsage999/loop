@@ -96,9 +96,15 @@ declare const __app_id: string | undefined;
 declare const __firebase_config: string | undefined;
 declare const __initial_auth_token: string | undefined;
 
-let db = null;
-let auth = null;
+// Explicit any (not implicit): these two module singletons are initialized in
+// the try/catch below and consumed across ~50 call sites. Typing them as any
+// preserves the exact semantics of the pre-remediation implicit-any baseline
+// without propagating Firestore | null checks through every call site. This
+// is documented debt in docs/TYPECHECK-BASELINE.txt, not a fix.
+let db: any = null;
+let auth: any = null;
 let isFirebaseConfigured = false;
+let firebaseConfigError: string | null = null;
 
 // Resolve config: Vite env vars first (standalone hosting), then Canvas-injected globals.
 const env = (import.meta as any).env || {};
@@ -119,10 +125,23 @@ try {
       auth = getAuth(app);
       db = getFirestore(app);
       isFirebaseConfigured = true;
+      // Local-only emulator wiring: dev builds opted in via VITE_USE_EMULATORS.
+      // Dynamic imports so deployed builds never carry emulator hostnames.
+      if (import.meta.env.DEV && env.VITE_USE_EMULATORS === 'true') {
+        import('firebase/auth').then(({ connectAuthEmulator }) =>
+          connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+        );
+        import('firebase/firestore').then(({ connectFirestoreEmulator }) =>
+          connectFirestoreEmulator(db, '127.0.0.1', 8080)
+        );
+      }
     }
   }
 } catch (err) {
-  console.warn('Firebase config unavailable, falling back to local memory mode.', err);
+  // Malformed config must be distinguishable from absent config so the demo
+  // banner reports the real cause instead of implying credentials are missing.
+  firebaseConfigError = 'Firebase configuration is present but invalid (VITE_FIREBASE_CONFIG must be valid JSON with an apiKey field).';
+  console.warn('Firebase config invalid, falling back to local memory mode.', err);
 }
 
 // ============================================================================
@@ -2659,6 +2678,54 @@ export default function App() {
     );
   }
 
+  // Release guard: a production build must not present itself as a working
+  // cloud deployment when backend configuration is absent or malformed.
+  // Demo mode remains fully available in development builds and when a
+  // signed-in user explicitly chooses guest mode in a configured build.
+  if (import.meta.env.PROD && isLocalMode) {
+    return (
+      <main className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-6 font-sans antialiased">
+        <div className="max-w-md w-full bg-white border border-[#E6E2D8] rounded-2xl p-8 shadow-sm">
+          <AlertTriangle className="w-8 h-8 text-[#E05A47] mb-4" />
+          <h1 className="text-xl font-bold tracking-tight mb-2">Cloud configuration required</h1>
+          <p className="text-sm text-[#5C5954] leading-relaxed mb-4">
+            This production build of Loop was released without valid backend
+            credentials, so sign-in and data persistence are unavailable.
+            {firebaseConfigError ? ` (${firebaseConfigError})` : ''}
+          </p>
+          <p className="text-xs text-[#5C5954] leading-relaxed">
+            To deploy Loop, configure the <code className="bg-[#F3F1EC] px-1 rounded">VITE_FIREBASE_CONFIG</code> environment
+            variable with valid Firebase web-app credentials and rebuild. See
+            the project README for the required configuration keys.
+          </p>
+        </div>
+      </main>
+    );
+  }
+  // Production release guard: a production build without valid backend configuration must
+  // block entirely rather than present ephemeral demo data as if it were cloud-backed.
+  if (import.meta.env.PROD && isLocalMode) {
+    return (
+      <main className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-6">
+        <div className="max-w-md w-full bg-white border border-[#E6E2D8] rounded-2xl shadow-sm p-8 text-center">
+          <div className="mx-auto mb-5 w-12 h-12 rounded-xl bg-[#E05A47]/10 flex items-center justify-center">
+            <AlertTriangle className="w-6 h-6 text-[#E05A47]" />
+          </div>
+          <h1 className="text-xl font-bold mb-2">Not configured for cloud use</h1>
+          <p className="text-sm text-[#5C5954] leading-relaxed mb-3">
+            This production build of Loop was released without backend credentials, so sign-in
+            and data persistence are unavailable.
+          </p>
+          <p className="text-xs text-[#8A857C] leading-relaxed">
+            The operator must deploy with a valid <code className="text-[#5C5954]">VITE_FIREBASE_CONFIG</code>{' '}
+            environment variable and rebuild.
+            {firebaseConfigError ? ` (${firebaseConfigError})` : null}
+          </p>
+        </div>
+      </main>
+    );
+  }
+
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex flex-col md:flex-row font-sans antialiased selection:bg-[#E05A47]/20">
@@ -2666,36 +2733,40 @@ export default function App() {
       {/* DESKTOP SIDEBAR NAVIGATION                                           */}
       <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#F3F1EC] border-r border-[#E6E2D8] px-4 py-6 z-20">
         {/* Brand Header */}
-        <div className="flex items-center justify-between px-2 mb-7">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#E05A47] flex items-center justify-center text-white shadow-sm">
-              <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+        <div className="px-2 mb-7">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-[#E05A47] flex items-center justify-center text-white shadow-sm shrink-0">
+                <RefreshCw className="w-4 h-4 stroke-[2.5]" />
+              </div>
+              <span className="text-lg font-bold tracking-tight text-[#1C1B1A] whitespace-nowrap">Loop</span>
             </div>
-            <span className="text-lg font-bold tracking-tight text-[#1C1B1A]">Loop</span>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            {user && !user.isAnonymous && (
-              <span
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[110px] truncate"
-                title={user.email || user.uid}
-              >
-                {user.email || user.uid}
-              </span>
-            )}
             {user && (
               <button
                 type="button"
                 onClick={() => signOutUser(auth)}
-                className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-[#5C5954] hover:text-[#1C1B1A] transition-colors"
+                className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-[#5C5954] hover:text-[#1C1B1A] transition-colors shrink-0"
                 title="Sign out"
               >
                 Sign out
               </button>
             )}
           </div>
-          <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E6E2D8]/80 text-[#5C5954]">
-            Phase 1
-          </span>
+          {user && (
+            <div className="flex items-center justify-between gap-2 mt-1.5">
+              {!user.isAnonymous && (
+                <span
+                  className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[150px] truncate"
+                  title={user.email || user.uid}
+                >
+                  {user.email || user.uid}
+                </span>
+              )}
+              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E6E2D8]/80 text-[#5C5954] whitespace-nowrap shrink-0 ml-auto">
+                Phase 1
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Primary Destinations */}
@@ -2879,8 +2950,11 @@ export default function App() {
         {isLocalMode && (
           <div className="bg-amber-50 border-b border-amber-200/80 px-4 py-2 text-xs text-amber-900 flex items-center justify-between gap-2">
             <span>
-              <strong>Local Demo Mode:</strong> Backend credentials are not configured in this
-              environment. Changes are kept in memory for this session.
+              <strong>Local Demo Mode:</strong>{' '}
+              {firebaseConfigError
+                ? firebaseConfigError
+                : 'Backend credentials are not configured in this environment.'}{' '}
+              Changes are kept in memory for this session.
             </span>
           </div>
         )}
@@ -7001,6 +7075,8 @@ function ListDetailView({
               <TaskRow
                 key={task.id}
                 task={task}
+                listBadge={null}
+                onNavigateList={() => {}}
                 onToggle={() => onToggleTask(task)}
                 onOpen={() => onOpenTask(task)}
                 onDelete={() => onDeleteTask(task)}
@@ -7038,6 +7114,8 @@ function ListDetailView({
                 <TaskRow
                   key={task.id}
                   task={task}
+                  listBadge={null}
+                  onNavigateList={() => {}}
                   onToggle={() => onToggleTask(task)}
                   onOpen={() => onOpenTask(task)}
                   onDelete={() => onDeleteTask(task)}
