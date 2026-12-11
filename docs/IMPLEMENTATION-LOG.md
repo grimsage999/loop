@@ -85,15 +85,17 @@ Roles: **Owner** (creator), **Manager**, **Team member**. Enforced by Firestore 
 | --- | --- | --- | --- | --- |
 | View store content (runs, issues, templates) | ✅ | ✅ | ✅ | ❌ |
 | Start / complete a run | ✅ | ✅ | ✅ | ❌ |
-| Write own run responses (before submit) | ✅ | ✅ | ✅ | ❌ |
+| Write run responses (active / in_progress runs only) | ✅ | ✅ | ✅ | ❌ |
 | Submit a run | ✅ | ✅ | ✅ | ❌ |
 | Create issues | ✅ | ✅ | ✅ | ❌ |
 | Acknowledge an issue | ✅ | ✅ | ✅ | ❌ |
 | Be assigned an issue | ✅ | ✅ | ✅ | ❌ |
 | Assign issues to others | ✅ | ✅ | ❌ | ❌ |
-| Resolve / reopen issues | ✅ | ✅ | own-reported only | ❌ |
+| Resolve / reopen issues | ✅ | ✅ | ❌ (owner/manager only — Uni ruling 2026-12-11) | ❌ |
 | Authorize waivers | ✅ | ✅ | ❌ | ❌ |
 | Reopen a submitted run | ✅ | ✅ | ❌ | ❌ |
+| Edit responses on a submitted run | ❌ (reopen first) | ❌ (reopen first) | ❌ | ❌ |
+| Update own member `display_name` / `email` only | ✅ | ✅ | ✅ | ❌ |
 | Edit templates | ✅ | ✅ | ❌ | ❌ |
 | Invite members (≤ own role) | ✅ | ✅ (team only) | ❌ | ❌ |
 | Remove members / change roles | ✅ | ❌ | ❌ | ❌ |

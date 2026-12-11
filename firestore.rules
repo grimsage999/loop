@@ -180,6 +180,9 @@ service cloud.firestore {
       match /responses/{itemId} {
         allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
         allow create, update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
+          // Submitted runs are immutable for every role. Owners/managers must
+          // reopen the run (status back to in_progress) before editing answers.
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
           // A response may only carry a waiver when written by owner/manager,
           // and a waiver must be attributed to the authorizing actor.
           && (
