@@ -1749,6 +1749,7 @@ export default function App() {
   // 3A2. SHARING (Phase 2): migrate lists between personal and shared collections
   // ==========================================================================
   const migrateListToShared = async (listId, memberUids) => {
+    if (isLocalMode) return;
     const now = new Date().toISOString();
     const list = lists.find((l) => l.id === listId);
     if (!list) throw new Error('List not found');
@@ -1775,6 +1776,7 @@ export default function App() {
   };
 
   const migrateListToPersonal = async (listId) => {
+    if (isLocalMode) return;
     const now = new Date().toISOString();
     const list = lists.find((l) => l.id === listId);
     if (!list) throw new Error('List not found');
@@ -1838,6 +1840,7 @@ export default function App() {
   };
 
   const handleRemoveShareMember = async (listId, memberUid) => {
+    if (isLocalMode) return;
     if (!user || !listId) return;
     const list = lists.find((l) => l.id === listId);
     if (!list || !list.is_shared) return;
@@ -2978,7 +2981,7 @@ export default function App() {
       {/* ==================================================================== */}
       {/* MAIN CONTENT AREA                                                    */}
       {/* ==================================================================== */}
-      <main className="flex-1 md:pl-64 pb-24 md:pb-12">
+      <main className="flex-1 min-w-0 md:pl-64 pb-24 md:pb-12">
         {/* Local Mode Notice Banner */}
         {demoMode && (
           <div className="sticky top-0 z-30 bg-[#1C1B1A] text-white px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
@@ -3846,18 +3849,18 @@ function StoreOpsHomeView({
         <>
           {/* Store Selector & Operational Date Bar */}
           <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
               <div className="w-10 h-10 rounded-xl bg-[#3B6E9C]/10 text-[#3B6E9C] flex items-center justify-center shrink-0">
                 <Store className="w-5 h-5" />
               </div>
-              <div>
-                <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
                   {stores.length > 1 ? (
                     <select
                       aria-label="Select active store"
                       value={activeStore?.id || ''}
                       onChange={(e) => onSelectStore(e.target.value)}
-                      className="text-base font-bold text-[#1C1B1A] bg-[#FAF9F6] px-2.5 py-1 rounded-lg border border-[#E6E2D8] focus:border-[#E05A47] focus:outline-none"
+                      className="max-w-full min-w-0 truncate text-base font-bold text-[#1C1B1A] bg-[#FAF9F6] px-2.5 py-1 rounded-lg border border-[#E6E2D8] focus:border-[#E05A47] focus:outline-none"
                     >
                       {stores.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -3866,9 +3869,9 @@ function StoreOpsHomeView({
                       ))}
                     </select>
                   ) : (
-                    <h2 className="text-base font-bold text-[#1C1B1A]">{activeStore?.name}</h2>
+                    <h2 className="text-base font-bold text-[#1C1B1A] truncate">{activeStore?.name}</h2>
                   )}
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954]">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954] shrink-0">
                     {activeStore?.timezone}
                   </span>
                 </div>
