@@ -226,3 +226,31 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
 - Real Firebase project creation + provider enablement + rules/index deploy (approval plan presented in conversation).
 - Hosted private-preview acceptance test with two concurrent sessions.
 - Real-cloud gate remains PENDING until then.
+
+## Milestone 5 — Real-cloud connection (2026-12-10)
+
+### What changed
+- Real Firebase project **`loop-0pilot`** (Spark plan) created by Gabe: Web app `loop-web`; Auth providers Email/Password + Anonymous (auto clean-up off); authorized domains `loop-grimmm.zo.computer`, `zite-55994-grimmm.zo.computer`; Firestore `(default)` in **us-east4**, production mode, no scheduled backups.
+- `.env.production` (gitignored) holds the real client config + `VITE_FIREBASE_APP_ID=loop-prod`. `.env.local` stays on the emulator placeholder, so local tests never touch real data.
+- `.firebaserc` → `loop-0pilot`. Rules + indexes deployed via `firebase deploy --only firestore:rules,firestore:indexes` (compile warnings: unused helper functions only).
+- `scripts/cloud-smoke.mjs` + `bun run test:cloud`: release gates 1–4 against the live project with throwaway accounts under the `loop-smoke` appId namespace; deletes the accounts afterwards.
+- `loop` service restarted; production bundle serves the `loop-0pilot` config and renders the sign-in gate (not demo mode, not the config-required screen).
+
+### Test evidence (this run)
+- `bun run test:cloud` — **17 pass / 0 fail**: account creation; store create (atomic); invite create/preview/redeem; mirror listing; member store read; outsider read + write denied; member run start; member waiver denied; member issue report; owner sees issue cross-account; member resolve denied; owner resolve; member removal; removed member denied.
+- Root cause of the 2026-11-19 "invite redemption permission error": rules had never been deployed to a real project. Resolved by this milestone.
+
+### Remaining
+- Type debt (781 baseline `tsc` errors) — `bun run verify` still stops at tsc.
+- Leftover smoke-test documents under `artifacts/loop-smoke/` (harmless; separate namespace) and 3 anonymous probe accounts from setup checks.
+- Phase F (notifications, export, backup) not started.
+
+## Milestone 6 — No-account demo mode (2026-12-10)
+
+- **"Try the demo — no account needed"** button on the sign-in screen, plus a shareable link: `/?demo=1`.
+- Demo loads the existing isolated seed (Downtown Flagship + Westside Market, closing → handoff → opening story, 2 open issues, sample personal lists) **in memory only**. No Firebase reads, writes, or anonymous accounts are created. Refresh or exit discards everything.
+- Persistent dark banner: "Demo mode · … changes vanish when you leave" with **Use Loop for my store** (exits to sign-in). Sidebar "Sign out" becomes "Exit demo"; footer reads "Demo — nothing is saved".
+- Manager / Team Member role switcher stays available in demo (it was already gated to local mode and grants nothing in cloud).
+- Production release guard now exempts explicit demo mode; removed a duplicated, unreachable copy of that guard.
+- The auth listener ignores Firebase state while demo is active, so a signed-in visitor can still open the demo without their real data mixing in.
+- Verified: `bun run build` passes; tsc error count unchanged at 706; `storeOpsLogic` 20/20; browser check of enter → interact → exit → `?demo=1` direct link.

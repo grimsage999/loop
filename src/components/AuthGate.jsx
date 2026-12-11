@@ -25,7 +25,7 @@ function friendlyError(err) {
   );
 }
 
-export default function AuthGate({ auth, guestSupported = true, onGuestStarted, authFatal }) {
+export default function AuthGate({ auth, guestSupported = true, onGuestStarted, authFatal, onTryDemo }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -183,6 +183,19 @@ export default function AuthGate({ auth, guestSupported = true, onGuestStarted, 
             )}
           </button>
         </div>
+
+        {onTryDemo && (
+          <button
+            type="button"
+            onClick={onTryDemo}
+            className="w-full mt-4 py-3 rounded-xl border-2 border-dashed border-[#E05A47]/50 bg-[#E05A47]/5 text-sm font-medium text-[#1C1B1A] hover:bg-[#E05A47]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47]"
+          >
+            Try the demo — no account needed
+            <span className="block text-xs font-normal text-[#7A766F] mt-0.5">
+              Explore a sample store. Nothing is saved.
+            </span>
+          </button>
+        )}
 
         {!authFatal && (
           <button
