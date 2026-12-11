@@ -46,6 +46,7 @@ export interface StoreIssue {
 export interface ChecklistRun {
   id?: string;
   type?: 'opening' | 'closing' | string;
+  status?: 'active' | 'in_progress' | 'submitted' | string;
   store_id?: string;
   template_snapshot?: { sections?: ChecklistSection[] };
   responses?: Record<string, RunResponse>;
@@ -54,7 +55,7 @@ export interface ChecklistRun {
 
 export interface OutcomeEntry {
   item: ChecklistItem;
-  resp: RunResponse;
+  resp?: RunResponse;
   effectiveIssue?: StoreIssue | null;
   sectionTitle: string;
 }
@@ -233,7 +234,11 @@ export function evaluateChecklistRun(
         !unresolvedBlocking.some((b) => b.effectiveIssue?.id === iss.id)
       ) {
         unresolvedBlocking.push({
-          item: { id: iss.source_item_id || iss.id, title: iss.title, blocking: true },
+          item: {
+            id: iss.source_item_id || iss.id,
+            title: iss.title || 'Unresolved store blocker',
+            blocking: true,
+          },
           resp: { issue_note: iss.description, workaround: iss.workaround },
           effectiveIssue: iss,
           sectionTitle: 'Carried-over store blocker',
@@ -302,18 +307,30 @@ export function evaluateChecklistRun(
       nonBlockingIssues.length > 0 ||
       waivedItems.length > 0
     ) {
+      const isAlreadySubmitted = run?.status === 'submitted';
       outcomeCode = 'submitted_with_issues';
-      outcomeLabel = 'Submitted with issues';
+      outcomeLabel = isAlreadySubmitted ? 'Submitted with issues' : 'Ready with issues';
       outcomeTone = 'warning';
       const totalIssues = unresolvedBlocking.length + nonBlockingIssues.length;
-      outcomeReason =
-        totalIssues > 0
-          ? `Closing checklist submitted with ${totalIssues} unresolved issue${
-              totalIssues === 1 ? '' : 's'
-            } for handoff.`
-          : `Closing checklist submitted with ${waivedItems.length} authorized waiver${
-              waivedItems.length === 1 ? '' : 's'
-            }.`;
+      if (isAlreadySubmitted) {
+        outcomeReason =
+          totalIssues > 0
+            ? `Closing checklist submitted with ${totalIssues} unresolved issue${
+                totalIssues === 1 ? '' : 's'
+              } for handoff.`
+            : `Closing checklist submitted with ${waivedItems.length} authorized waiver${
+                waivedItems.length === 1 ? '' : 's'
+              }.`;
+      } else {
+        outcomeReason =
+          totalIssues > 0
+            ? `Ready to submit with ${totalIssues} unresolved issue${
+                totalIssues === 1 ? '' : 's'
+              } for handoff.`
+            : `Ready to submit with ${waivedItems.length} authorized waiver${
+                waivedItems.length === 1 ? '' : 's'
+              }.`;
+      }
     } else {
       outcomeCode = 'closing_complete';
       outcomeLabel = 'Checklist complete';

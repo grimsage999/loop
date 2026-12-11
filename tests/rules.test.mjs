@@ -141,6 +141,33 @@ describe('store membership cannot be self-created or escalated', () => {
     await assertFails(
       setDoc(doc(authed('m1'), P('stores/s1/members/newt2')), { role: 'team', added_by: 'm1' })
     );
+  });  it('a member can update their own display_name on member + mirror docs without escalating role', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t1')), {
+        display_name: 'Taylor Brooks',
+        email: 'taylor@store.example',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('storeMembers/s1_t1')), {
+        display_name: 'Taylor Brooks',
+        email: 'taylor@store.example',
+      })
+    );
+    // Cannot smuggle a role change alongside display_name.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t1')), {
+        display_name: 'Taylor Brooks',
+        role: 'manager',
+      })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('storeMembers/s1_t1')), {
+        display_name: 'Taylor Brooks',
+        role: 'manager',
+      })
+    );
   });
 });
 
@@ -163,32 +190,44 @@ describe('store isolation (A vs B)', () => {
 });
 
 describe('issue ownership and protected transitions', () => {
-  it('a team member can create an issue; only owner/manager can resolve it', async () => {
+  it('a team member can create an issue; only owner/manager can resolve or reopen it', async () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });
     await assertSucceeds(
       setDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
         title: 'Printer failing', status: 'open', blocking: true, store_id: 's1', created_by: 't1',
       })
     );
-    // A member can assign the issue to themselves (status unchanged).
+    // A member can assign/update workaround when status is unchanged.
     await assertSucceeds(
-      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), { assignee_name: 't1' })
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), { assignee_name: 'Alex Rivera' })
     );
     // Resolution without attribution is rejected.
     await assertFails(
-      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
+      updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
         status: 'resolved', resolution_note: 'fixed',
       })
     );
-    // Resolution is manager/owner-only per the permission matrix.
+    // Resolution is manager/owner-only per the deployed security rules.
     await assertFails(
       updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
         status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 't1',
       })
     );
+    // Owner can resolve the issue.
     await assertSucceeds(
       updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
-        status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 'owner-1',
+        status: 'resolved', resolved_note: 'replaced unit', resolved_at: Date.now(), resolved_by: 'owner-1',
+      })
+    );
+    // Team member cannot reopen a resolved issue; owner can.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
+        status: 'open', reopened_reason: 'still broken',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
+        status: 'open', reopened_reason: 'came loose again',
       })
     );
   });

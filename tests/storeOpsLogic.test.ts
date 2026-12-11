@@ -8,9 +8,10 @@ import {
   evaluateChecklistRun,
   isItemResponseUnfavorable,
   getOperationalDateInTimezone,
+  type ChecklistItem,
 } from '../src/lib/storeOpsLogic';
 
-const item = (over = {}) => ({
+const item = (over: Partial<ChecklistItem> = {}): ChecklistItem => ({
   id: 'i1',
   title: 'Count the drawer',
   response_type: 'yes_no',
@@ -20,7 +21,7 @@ const item = (over = {}) => ({
   ...over,
 });
 
-const section = (items) => ({ title: 'Register', items });
+const section = (items: ChecklistItem[]) => ({ title: 'Register', items });
 
 const run = (over = {}) => ({
   id: 'run-1',
@@ -133,10 +134,34 @@ describe('invariant 9: resolving an issue changes current state, not historical 
     source_item_id: 'i1',
   };
 
-  test('unresolved issue at submission: closing is submitted_with_issues', () => {
-    const result = evaluateChecklistRun(closingWithIssue, [storeIssue]);
-    expect(result.outcomeCode).toBe('submitted_with_issues');
-    expect(result.nonBlockingIssues).toHaveLength(1);
+  test('unresolved issue before submission uses pre-submit copy; submitted run uses past-tense copy', () => {
+    const preSubmit = evaluateChecklistRun(closingWithIssue, [storeIssue]);
+    expect(preSubmit.outcomeCode).toBe('submitted_with_issues');
+    expect(preSubmit.outcomeLabel).toBe('Ready with issues');
+    expect(preSubmit.outcomeReason).toBe('Ready to submit with 1 unresolved issue for handoff.');
+    expect(preSubmit.outcomeReason.toLowerCase()).not.toContain('submitted');
+    expect(preSubmit.nonBlockingIssues).toHaveLength(1);
+
+    const multipleIssues = evaluateChecklistRun(
+      run({
+        template_snapshot: {
+          sections: [section([item({ id: 'i1' }), item({ id: 'i2', title: 'Lock back door' })])],
+        },
+        responses: { i1: no(), i2: no() },
+      }),
+      []
+    );
+    expect(multipleIssues.outcomeReason).toBe('Ready to submit with 2 unresolved issues for handoff.');
+
+    const postSubmit = evaluateChecklistRun(
+      { ...closingWithIssue, status: 'submitted' },
+      [storeIssue]
+    );
+    expect(postSubmit.outcomeCode).toBe('submitted_with_issues');
+    expect(postSubmit.outcomeLabel).toBe('Submitted with issues');
+    expect(postSubmit.outcomeReason).toBe(
+      'Closing checklist submitted with 1 unresolved issue for handoff.'
+    );
   });
 
   test('same run re-evaluated AFTER resolution reflects current state (history kept by submission snapshot)', () => {
