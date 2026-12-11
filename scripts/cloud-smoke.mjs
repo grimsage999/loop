@@ -1,9 +1,12 @@
 // Real-cloud release gate for Loop (release gates 1-4).
 // Runs the two-account store handoff against the live Firebase project using
 // throwaway email/password accounts, under a separate appId namespace so no
-// production data is touched. Deletes the test accounts afterwards.
+// production data is touched. Deletes the test accounts afterwards, then tears
+// down this run's Firestore tree with the logged-in Firebase CLI (client rules
+// correctly forbid deleting a store, so the SDK cannot do it).
 // Run: bun scripts/cloud-smoke.mjs   (reads VITE_FIREBASE_CONFIG from .env.production)
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getFirestore, doc, getDoc, getDocs, collection, query, where, addDoc, updateDoc, setDoc, terminate,
@@ -15,9 +18,39 @@ const envLine = readFileSync(new URL('../.env.production', import.meta.url), 'ut
   .split('\n').find((l) => l.startsWith('VITE_FIREBASE_CONFIG='));
 const config = JSON.parse(envLine.slice('VITE_FIREBASE_CONFIG='.length));
 const APP = 'loop-smoke';
+const PROJECT = 'loop-0pilot';
 const RUN = Date.now().toString(36);
+const storeId = `smoke-${RUN}`;
 const results = [];
 const clients = [];
+let inviteToken;
+
+function firebaseCli(args) {
+  return spawnSync('bunx', ['firebase-tools', ...args], {
+    cwd: new URL('..', import.meta.url).pathname, encoding: 'utf8', timeout: 180_000,
+  });
+}
+
+function teardownFirestore() {
+  const login = firebaseCli(['login:list']);
+  if (login.status !== 0 || !/Logged in as/.test(login.stdout || '')) {
+    console.warn(`WARN  Firebase CLI is not logged in — skipping teardown. artifacts/${APP}/stores/${storeId} was left behind; run \`bunx firebase-tools login\` and delete it manually.`);
+    return;
+  }
+  const paths = [
+    `artifacts/${APP}/stores/${storeId}`,
+    ...clients.map((c) => `artifacts/${APP}/storeMembers/${mirrorId(storeId, c.uid)}`),
+    ...(inviteToken ? [`artifacts/${APP}/storeInvites/${inviteToken}`] : []),
+  ];
+  for (const path of paths) {
+    if (!path.startsWith('artifacts/loop-smoke/')) throw new Error(`refusing to delete outside loop-smoke: ${path}`);
+    const r = firebaseCli(['firestore:delete', path, '--recursive', '--force', '--project', PROJECT]);
+    if (r.status !== 0) {
+      console.warn(`WARN  teardown could not delete ${path}: ${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').pop()}`);
+    }
+  }
+  console.log(`teardown: deleted ${paths.length} path(s) under artifacts/${APP} for ${storeId}`);
+}
 
 async function client(label) {
   const app = initializeApp(config, `${label}-${RUN}`);
@@ -46,13 +79,13 @@ try {
   const outsider = await client('outsider');
   results.push(['PASS', 'three real email/password accounts created']);
 
-  const storeId = `smoke-${RUN}`;
   await expectOk('owner creates store (store + owner seat + mirror, one batch)', () =>
     createStoreWithOwner({ db: owner.db, appId: APP, uid: owner.uid, storeId,
       payload: { name: 'Smoke Test Bodega', code: 'SM-01', timezone: 'America/New_York' } }));
 
   const token = await expectOk('owner creates invite', () =>
     createInvite({ db: owner.db, appId: APP, uid: owner.uid, storeId }));
+  inviteToken = token;
 
   const inviteSnap = await expectOk('member previews invite', () =>
     getDoc(doc(member.db, 'artifacts', APP, 'storeInvites', token)));
@@ -112,6 +145,7 @@ try {
     await terminate(c.db).catch(() => {});
     await deleteApp(c.app).catch(() => {});
   }
+  try { teardownFirestore(); } catch (e) { console.warn(`WARN  teardown skipped — ${e.message}`); }
 }
 
 for (const [s, n] of results) console.log(`${s}  ${n}`);
