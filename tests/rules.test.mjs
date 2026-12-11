@@ -272,6 +272,152 @@ describe('submitted runs are immutable at the database level', () => {
   });
 });
 
+describe('submitted runs are fully immutable (B0)', () => {
+  async function seedSubmittedRun() {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    const run = doc(authed('t1'), P('stores/s1/runs/r1'));
+    await assertSucceeds(setDoc(run, {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+      template_snapshot: { title: 'Store Closing', version: 1, sections: [] },
+    }));
+    await assertSucceeds(
+      setDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'yes' })
+    );
+    await assertSucceeds(updateDoc(run, {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+      submitted_by_name: 'Team One', outcome: { code: 'ready' },
+    }));
+  }
+
+  it('owner and manager cannot edit a submitted run doc', async () => {
+    await seedSubmittedRun();
+    for (const uid of ['owner-1', 'm1', 't1']) {
+      const run = doc(authed(uid), P('stores/s1/runs/r1'));
+      await assertFails(updateDoc(run, { outcome: { code: 'not_ready' } }));
+      await assertFails(updateDoc(run, { template_snapshot: { title: 'Forged', sections: [] } }));
+      await assertFails(updateDoc(run, { submitted_by_name: 'Someone else' }));
+      // Reopen transition cannot smuggle other edits.
+      await assertFails(updateDoc(run, {
+        status: 'in_progress', reopen_reason: 'fix', outcome: { code: 'forged' },
+      }));
+      // Status cannot move anywhere but in_progress.
+      await assertFails(updateDoc(run, { status: 'active' }));
+    }
+  });
+
+  it('owner and manager cannot delete a submitted run or its answers', async () => {
+    await seedSubmittedRun();
+    for (const uid of ['owner-1', 'm1', 't1']) {
+      await assertFails(deleteDoc(doc(authed(uid), P('stores/s1/runs/r1'))));
+      await assertFails(deleteDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item1'))));
+      await assertFails(
+        setDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'no' })
+      );
+    }
+  });
+
+  it('the owner/manager reopen transition still works, then edits are allowed', async () => {
+    await seedSubmittedRun();
+    // Team member cannot reopen.
+    await assertFails(updateDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+      status: 'in_progress', reopen_reason: 'not allowed',
+    }));
+    await assertSucceeds(updateDoc(doc(authed('m1'), P('stores/s1/runs/r1')), {
+      status: 'in_progress',
+      reopen_history: [{ reopened_by_name: 'Manager', reason: 'wrong count' }],
+    }));
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { value: 'no' })
+    );
+    // Re-submission locks it again.
+    await assertSucceeds(updateDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+      submitted_by_name: 'Team One', outcome: { code: 'ready' },
+    }));
+    await assertFails(updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), { outcome: { code: 'x' } }));
+  });
+
+  it('an active run can still be deleted by the owner but never by a team member', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r2')), {
+      type: 'opening', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    await assertFails(deleteDoc(doc(authed('t1'), P('stores/s1/runs/r2'))));
+    await assertSucceeds(deleteDoc(doc(authed('owner-1'), P('stores/s1/runs/r2'))));
+  });
+});
+
+describe('store templates (B1/B2)', () => {
+  const tpl = (over = {}) => ({
+    store_id: 's1', kind: 'closing', title: 'Store Closing', version: 1,
+    sections: [{ id: 'sec-1', title: 'Floor', items: [{ id: 'i1', title: 'Lock doors', response_type: 'yes_no' }] }],
+    ...over,
+  });
+
+  it('team members can read templates but cannot create, edit or delete them', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), tpl()));
+    await assertSucceeds(getDoc(doc(authed('t1'), P('stores/s1/templates/closing'))));
+    await assertFails(setDoc(doc(authed('t1'), P('stores/s1/templates/custom-x')), tpl({ kind: 'custom' })));
+    await assertFails(updateDoc(doc(authed('t1'), P('stores/s1/templates/closing')), { title: 'Hacked', version: 2 }));
+    await assertFails(setDoc(doc(authed('t1'), P('stores/s1/templates/closing/versions/2')), tpl({ version: 2 })));
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/custom-x')), tpl({ kind: 'custom' })));
+    await assertFails(deleteDoc(doc(authed('t1'), P('stores/s1/templates/custom-x'))));
+  });
+
+  it('owner and manager save a new version: version must bump by exactly one', async () => {
+    await seedStore({ storeId: 's1', managerId: 'm1' });
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), tpl()));
+    const save = (uid, version) => {
+      const b = writeBatch(authed(uid));
+      b.update(doc(authed(uid), P('stores/s1/templates/closing')), { version, title: `Closing v${version}` });
+      b.set(doc(authed(uid), P(`stores/s1/templates/closing/versions/${version}`)), tpl({ version }));
+      return b.commit();
+    };
+    await assertSucceeds(save('m1', 2));
+    await assertSucceeds(save('owner-1', 3));
+    await assertFails(save('owner-1', 3)); // no bump
+    await assertFails(save('owner-1', 5)); // skips a version
+    // Version history is append-only.
+    await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/2')), tpl({ version: 2, title: 'rewritten' })));
+    await assertFails(deleteDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/2'))));
+    // A version doc ahead of the template is rejected.
+    await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/9')), tpl({ version: 9 })));
+    // Kind and store are fixed.
+    await assertFails(updateDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), { version: 4, kind: 'custom' }));
+  });
+
+  it('only custom checklists can be deleted', async () => {
+    await seedStore({ storeId: 's1' });
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), tpl()));
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/custom-mid')), tpl({ kind: 'custom', title: 'Mid-day' })));
+    await assertFails(deleteDoc(doc(authed('owner-1'), P('stores/s1/templates/closing'))));
+    await assertSucceeds(deleteDoc(doc(authed('owner-1'), P('stores/s1/templates/custom-mid'))));
+  });
+
+  it('store creation can seed v1 templates in the same atomic batch', async () => {
+    const b = writeBatch(authed('new-owner'));
+    b.set(doc(authed('new-owner'), P('stores/s9')), {
+      name: 'New', code: 'N1', timezone: 'America/New_York', owner_id: 'new-owner',
+      created_at: Date.now(), created_by: 'new-owner',
+    });
+    b.set(doc(authed('new-owner'), P('stores/s9/members/new-owner')), { role: 'owner', added_by: 'new-owner', joined_at: Date.now() });
+    b.set(doc(authed('new-owner'), P('storeMembers/s9_new-owner')), { store_id: 's9', uid: 'new-owner', role: 'owner' });
+    b.set(doc(authed('new-owner'), P('stores/s9/templates/opening')), tpl({ store_id: 's9', kind: 'opening' }));
+    b.set(doc(authed('new-owner'), P('stores/s9/templates/opening/versions/1')), tpl({ store_id: 's9', kind: 'opening' }));
+    await assertSucceeds(b.commit());
+    // A stranger cannot seed templates into someone else's store.
+    await assertFails(setDoc(doc(authed('stranger'), P('stores/s9/templates/custom-z')), tpl({ store_id: 's9', kind: 'custom' })));
+  });
+
+  it('a store A owner cannot write templates in store B', async () => {
+    await seedStore({ storeId: 's1' });
+    await seedStore({ storeId: 's2', ownerId: 'owner-2' });
+    await assertFails(setDoc(doc(authed('owner-1'), P('stores/s2/templates/custom-x')), tpl({ store_id: 's2', kind: 'custom' })));
+    await assertFails(setDoc(doc(authed('owner-1'), P('stores/s2/templates/custom-y')), tpl({ store_id: 's1', kind: 'custom' })));
+  });
+});
+
 describe('store isolation (A vs B)', () => {
   it('a store A member cannot read or write store B documents', async () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });

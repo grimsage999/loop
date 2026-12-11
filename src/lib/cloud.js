@@ -5,6 +5,8 @@
 //   artifacts/{appId}/stores/{storeId}/members/{uid}    membership (role, added_by)
 //   artifacts/{appId}/stores/{storeId}/runs/{runId}     runs
 //   artifacts/{appId}/stores/{storeId}/issues/{issueId} persistent issues
+//   artifacts/{appId}/stores/{storeId}/templates/{id}   checklist templates
+//   .../templates/{id}/versions/{n}                     immutable version history
 //   artifacts/{appId}/storeInvites/{token}              invitations (token = doc ID)
 //   artifacts/{appId}/storeMembers/{storeId_uid}        read-mirror so a user can
 //                                                       list their own stores
@@ -20,7 +22,20 @@ import {
   collection,
   addDoc,
   writeBatch,
+  deleteDoc,
 } from 'firebase/firestore';
+
+// Firestore rejects `undefined`; templates are plain JSON, so a JSON round
+// trip both strips undefined fields and guarantees a deep copy.
+function plain(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function templateDocData(template) {
+  const data = plain(template);
+  delete data.is_starter;
+  return data;
+}
 
 export function storeDoc(db, appId, storeId) {
   return doc(db, 'artifacts', appId, 'stores', storeId);
@@ -58,10 +73,17 @@ export function createStoreWithOwner({
   payload,
   displayName = '',
   email = '',
+  templates = [],
 }) {
   const batch = writeBatch(db);
   const now = new Date().toISOString();
   const resolvedName = derivePersonName({ displayName, email });
+  // New stores start with the current opening/closing starters saved as v1.
+  for (const tpl of templates) {
+    const data = { ...templateDocData(tpl), store_id: storeId, version: 1, created_at: now, created_by: uid };
+    batch.set(templateDoc(db, appId, storeId, tpl.id), data);
+    batch.set(templateVersionDoc(db, appId, storeId, tpl.id, 1), data);
+  }
   batch.set(storeDoc(db, appId, storeId), {
     ...payload,
     owner_id: uid,
@@ -83,6 +105,46 @@ export function createStoreWithOwner({
     ...(email ? { email } : {}),
   });
   return batch.commit();
+}
+
+export function templateDoc(db, appId, storeId, templateId) {
+  return doc(db, 'artifacts', appId, 'stores', storeId, 'templates', templateId);
+}
+
+export function templateVersionDoc(db, appId, storeId, templateId, version) {
+  return doc(db, 'artifacts', appId, 'stores', storeId, 'templates', templateId, 'versions', String(version));
+}
+
+// Saves `next` (version N+1) over `previous` (version N) atomically and appends
+// the immutable versions/{N+1} snapshot. If `previous` is an unsaved starter,
+// versions/1 is written first so the history starts at the starter.
+export function saveTemplateVersion({ db, appId, storeId, previous, next }) {
+  const batch = writeBatch(db);
+  if (previous.is_starter) {
+    batch.set(
+      templateVersionDoc(db, appId, storeId, previous.id, previous.version || 1),
+      { ...templateDocData(previous), store_id: storeId }
+    );
+  }
+  const data = { ...templateDocData(next), store_id: storeId };
+  batch.set(templateDoc(db, appId, storeId, next.id), data);
+  batch.set(templateVersionDoc(db, appId, storeId, next.id, next.version), data);
+  return batch.commit();
+}
+
+// Creates a brand-new template (custom checklist or duplicate) at version 1.
+export function createTemplate({ db, appId, storeId, template }) {
+  const batch = writeBatch(db);
+  const data = { ...templateDocData(template), store_id: storeId, version: 1 };
+  batch.set(templateDoc(db, appId, storeId, template.id), data);
+  batch.set(templateVersionDoc(db, appId, storeId, template.id, 1), data);
+  return batch.commit();
+}
+
+// Custom checklists only (rules deny deleting the opening/closing pair).
+// Version history docs are append-only and stay as an audit trail.
+export function deleteCustomTemplate({ db, appId, storeId, templateId }) {
+  return deleteDoc(templateDoc(db, appId, storeId, templateId));
 }
 
 // Creates a pending invitation. Returns the unguessable token (doc ID).

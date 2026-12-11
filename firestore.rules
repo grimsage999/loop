@@ -147,9 +147,42 @@ service cloud.firestore {
     // Store-scoped operational data. These rules govern the Phase C shared
     // model; today's app still writes store ops under the owner's personal
     // path (covered by the personal rule above) until that migration.
+    // Store checklist templates. Owners/managers edit; every member reads.
+    // getAfter() on the editor's seat lets store creation seed v1 templates
+    // in the same atomic batch that creates the owner seat (seat rules
+    // above still prevent anyone from fabricating that seat).
+    // Each save bumps `version` by exactly one and writes an immutable
+    // versions/{n} snapshot; runs carry their own template_snapshot, so
+    // editing a template never touches existing runs.
     match /artifacts/{appId}/stores/{storeId}/templates/{templateId} {
       allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
-      allow write: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
+      allow create: if signedIn()
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        && request.resource.data.store_id == storeId
+        && request.resource.data.version is int
+        && request.resource.data.version >= 1
+        && request.resource.data.kind in ['opening', 'closing', 'custom']
+        && request.resource.data.sections is list;
+      allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        && request.resource.data.store_id == resource.data.store_id
+        && request.resource.data.kind == resource.data.kind
+        && request.resource.data.version == resource.data.version + 1
+        && request.resource.data.sections is list;
+      // Only custom checklists can be deleted; the opening/closing pair stays.
+      allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        && resource.data.kind == 'custom';
+
+      match /versions/{versionId} {
+        allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
+        // Append-only history: a version doc must match the template's
+        // version after the write, and can never be rewritten or removed.
+        allow create: if signedIn()
+          && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+          && request.resource.data.version is int
+          && versionId == string(request.resource.data.version)
+          && request.resource.data.version <= getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version;
+        allow update, delete: if false;
+      }
     }
 
     match /artifacts/{appId}/stores/{storeId}/runs/{runId} {
@@ -163,7 +196,22 @@ service cloud.firestore {
       // Run-level writes (status transitions, submission outcome) are
       // owner/manager only. Item-level answers live in the responses
       // subcollection below so a team member never needs run-doc writes.
-      allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+      // Submitted runs are immutable for EVERY role. The one exception is the
+      // owner/manager reopen transition (submitted -> in_progress), which may
+      // only touch the reopen fields; answers can then be corrected and the
+      // run re-submitted, with the prior outcome kept in reopen_history.
+      allow update: if (
+          get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+          && resource.data.status != 'submitted'
+        )
+        || (
+          get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+          && resource.data.status == 'submitted'
+          && request.resource.data.status == 'in_progress'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
+            ['status', 'reopen_history', 'reopen_reason', 'reopened_at', 'reopened_by', 'reopened_by_name']
+          )
+        )
         // A member may submit their own active run, but only by changing
         // submission fields — no template, response, or history tampering.
         || (
@@ -175,7 +223,8 @@ service cloud.firestore {
             ['status', 'submitted_at', 'submitted_by', 'submitted_by_name', 'outcome']
           )
         );
-      allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
+      allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        && resource.data.status != 'submitted';
 
       match /responses/{itemId} {
         allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
@@ -195,7 +244,8 @@ service cloud.firestore {
               && request.resource.data.get('waiver_at', 0) is number
             )
           );
-        allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager'];
+        allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress'];
       }
     }
 

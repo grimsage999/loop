@@ -94,9 +94,14 @@ Roles: **Owner** (creator), **Manager**, **Team member**. Enforced by Firestore 
 | Resolve / reopen issues | ✅ | ✅ | ❌ (owner/manager only — Uni ruling 2026-12-11) | ❌ |
 | Authorize waivers | ✅ | ✅ | ❌ | ❌ |
 | Reopen a submitted run | ✅ | ✅ | ❌ | ❌ |
-| Edit responses on a submitted run | ❌ (reopen first) | ❌ (reopen first) | ❌ | ❌ |
+| Edit or delete a submitted run, or any of its answers (submitted runs can't be edited by any role) | ❌ (reopen first) | ❌ (reopen first) | ❌ | ❌ |
+| Reopen transition on a submitted run (status → in_progress, reopen fields only) | ✅ | ✅ | ❌ | ❌ |
+| Delete an active (unsubmitted) run | ✅ | ✅ | ❌ | ❌ |
 | Update own member `display_name` / `email` only | ✅ | ✅ | ✅ | ❌ |
-| Edit templates | ✅ | ✅ | ❌ | ❌ |
+| Edit store checklists (saves a new version v2, v3…; runs keep their snapshot) | ✅ | ✅ | ❌ (view + start only) | ❌ |
+| Create custom checklist / duplicate a checklist | ✅ | ✅ | ❌ | ❌ |
+| Delete a custom checklist (opening/closing can't be deleted) | ✅ | ✅ | ❌ | ❌ |
+| Rewrite or delete a template version (`versions/{n}`) | ❌ | ❌ | ❌ | ❌ |
 | Invite members (≤ own role) | ✅ | ✅ (team only) | ❌ | ❌ |
 | Remove members / change roles | ✅ | ❌ | ❌ | ❌ |
 | Delete store | ✅ | ❌ | ❌ | ❌ |
@@ -256,3 +261,17 @@ Non-negotiable invariants these rules must uphold (from the mission brief):
 - Production release guard now exempts explicit demo mode; removed a duplicated, unreachable copy of that guard.
 - The auth listener ignores Firebase state while demo is active, so a signed-in visitor can still open the demo without their real data mixing in.
 - Verified: `bun run build` passes; tsc error count unchanged at 706; `storeOpsLogic` 20/20; browser check of enter → interact → exit → `?demo=1` direct link.
+
+## Milestone 7 — Batch B: checklist editor + history lock (2026-12-11)
+
+### What changed
+- **Submitted runs are fully immutable (B0).** `firestore.rules`: on a submitted run, every role is denied run-doc update/delete and response create/update/delete. The only exception is the owner/manager reopen transition (`submitted → in_progress`, touching only `status`, `reopen_history`, `reopen_reason`, `reopened_at`, `reopened_by`, `reopened_by_name`).
+- **Store templates (B1).** These live at `stores/{id}/templates/{templateId}` (`opening`, `closing`, `custom-…`), with append-only history at `templates/{id}/versions/{n}`. Each save must bump `version` by exactly 1 (rules-enforced), so a stale editor fails instead of overwriting. New stores seed the starters as v1 in the store-creation batch. Older stores fall back to the starters, and their first save writes `versions/1` (starter) plus v2. Runs keep deep-copying the template into `template_snapshot`.
+- **Custom checklists and duplicate (B2).** Custom checklists use run `type: 'custom'`, closing-style outcome rules with neutral copy, and labels taken from the template title. They can be started from Templates or from Store Ops → "Other checklists".
+- **Mobile demo exit (B3).** The demo banner shows "Exit demo" below 768px, where the sidebar is hidden.
+- **Listener race fix.** Store listeners now open only for memberships the server has committed (`hasPendingWrites === false`). Before this, creating a store opened the issues/templates listeners against a pending seat, and Firestore cancelled them with permission-denied. A just-created or just-joined store stays selected while it is pending.
+- Code: `src/lib/templates.ts` (types, starters, pure editor logic) and `src/components/TemplateEditor.tsx`. `cloud.js` gains `saveTemplateVersion`, `createTemplate` and `deleteCustomTemplate`.
+
+### Deploy note
+Production rules (loop-0pilot) predate this batch. They don't cover `templates/{id}/versions/{n}`, and `createStoreWithOwner` now writes templates in the same batch. **Deploy `firestore.rules` together with this app version.** Until then, older rules reject template saves. Store creation still works because the app retries without seeded templates when it gets permission-denied (the batch is atomic), and the store then runs on the starters.
+

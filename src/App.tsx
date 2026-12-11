@@ -30,7 +30,25 @@ import {
   formatOperationalDateDisplay,
   isItemResponseUnfavorable,
   evaluateChecklistRun,
+  runChecklistLabel,
+  runShortLabel,
 } from './lib/storeOpsLogic';
+import {
+  STARTER_OPERATIONAL_TEMPLATES,
+  resolveStoreTemplates,
+  starterTemplatesFor,
+  templateKind,
+  templateStartLabel,
+  defaultShiftLabel,
+  countTemplateItems,
+  countBlockingItems,
+  buildNextVersion,
+  duplicateTemplate,
+  newCustomTemplate,
+  makeTemplateId,
+  type StoreTemplate,
+} from './lib/templates';
+import { TemplateEditor } from './components/TemplateEditor';
 import {
   storeDoc,
   mirrorId,
@@ -43,6 +61,9 @@ import {
   removeStoreMember,
   changeMemberRole,
   syncOwnMemberDisplayNames,
+  saveTemplateVersion,
+  createTemplate,
+  deleteCustomTemplate,
 } from './lib/cloud';
 import { signOutUser } from './lib/auth';
 import {
@@ -313,256 +334,7 @@ const STARTER_PERSONAL_TEMPLATES = [
 
 // STORE OPERATIONS: STARTER TEMPLATES & OUTCOME ENGINE
 // ============================================================================
-const STARTER_OPERATIONAL_TEMPLATES = [
-  {
-    id: 'tpl-store-opening-v1',
-    type: 'opening',
-    version: 1,
-    title: 'Store Opening',
-    description: 'Arrival walkthrough, team readiness, equipment check, and floor prep before doors open.',
-    sections: [
-      {
-        id: 'sec-open-1',
-        title: '1. Arrival & initial walkthrough',
-        items: [
-          {
-            id: 'open-access',
-            title: 'Confirm access to the store and disarm entry systems per store SOP',
-            instructions: 'Do not record alarm or entry codes in checklist notes.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: true,
-            allow_na: false,
-          },
-          {
-            id: 'open-damage',
-            title: 'Are entryways, exterior glass, and walkways clear and undamaged?',
-            instructions: 'If answered No, note the location and notify the on-duty manager immediately.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: true,
-            allow_na: false,
-          },
-          {
-            id: 'open-prev-notes',
-            title: 'Review shift notes left by the previous closing team',
-            instructions: 'Check the handoff summary before opening registers.',
-            response_type: 'checkbox',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-        ],
-      },
-      {
-        id: 'sec-open-2',
-        title: '2. Team readiness',
-        items: [
-          {
-            id: 'open-team-present',
-            title: 'Is the scheduled opening team present and briefed on zone assignments?',
-            instructions: 'Note any late arrivals or staffing gaps below.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'open-announcements',
-            title: 'Review daily store announcements and promotions with the team',
-            instructions: '',
-            response_type: 'checkbox',
-            required: false,
-            blocking: false,
-            allow_na: true,
-          },
-        ],
-      },
-      {
-        id: 'sec-open-3',
-        title: '3. Equipment & systems',
-        items: [
-          {
-            id: 'open-pos',
-            title: 'Is the primary POS terminal online and able to process test lookup?',
-            instructions: 'An offline primary POS blocks opening until resolved or waived by a manager.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: true,
-            allow_na: false,
-          },
-          {
-            id: 'open-printer',
-            title: 'Check receipt printer — print a test receipt before customers arrive',
-            instructions: 'Verify paper feed and connection at Register 1 and Register 2.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'open-receipt-rolls',
-            title: 'How many spare receipt-paper rolls are stocked at the registers?',
-            instructions: 'Minimum 4 spare rolls recommended before opening.',
-            response_type: 'number',
-            min_acceptable: 4,
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'open-handhelds',
-            title: 'Are mobile inventory handhelds charged and signed in?',
-            instructions: '',
-            response_type: 'yes_no',
-            required: false,
-            blocking: false,
-            allow_na: true,
-          },
-        ],
-      },
-      {
-        id: 'sec-open-4',
-        title: '4. Sales-floor readiness',
-        items: [
-          {
-            id: 'open-floor-clean',
-            title: 'Check lighting, music, fitting rooms, and general floor cleanliness',
-            instructions: '',
-            response_type: 'checkbox',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'open-displays',
-            title: 'Are front feature displays and customer-facing areas ready?',
-            instructions: '',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'tpl-store-closing-v1',
-    type: 'closing',
-    version: 1,
-    title: 'Store Closing',
-    description: 'Sales-floor reset, workstation wrap-up, end-of-day POS close, and next-shift handoff.',
-    sections: [
-      {
-        id: 'sec-close-1',
-        title: '1. Customer-area reset',
-        items: [
-          {
-            id: 'close-tidy',
-            title: 'Tidy sales floor, return misplaced merchandise, and clear fitting rooms',
-            instructions: '',
-            response_type: 'checkbox',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'close-displays',
-            title: 'Are feature displays reset and restocked for tomorrow?',
-            instructions: 'If No, note which display needs attention in the morning.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-        ],
-      },
-      {
-        id: 'sec-close-2',
-        title: '2. Equipment & workstation wrap-up',
-        items: [
-          {
-            id: 'close-printer',
-            title: 'Check receipt printer and clear paper jams',
-            instructions: 'Verify thermal head and cable connection before workstation shutdown.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'close-devices',
-            title: 'Are all shared handheld devices docked and charging properly?',
-            instructions: '',
-            response_type: 'yes_no',
-            required: true,
-            blocking: false,
-            allow_na: true,
-          },
-          {
-            id: 'close-shutdown',
-            title: 'Complete approved workstation shutdown steps',
-            instructions: 'Do not write credentials or safe details in notes.',
-            response_type: 'checkbox',
-            required: true,
-            blocking: true,
-            allow_na: false,
-          },
-        ],
-      },
-      {
-        id: 'sec-close-3',
-        title: '3. End-of-day process',
-        items: [
-          {
-            id: 'close-pos-batch',
-            title: 'Is the store’s approved POS end-of-day batch settlement complete?',
-            instructions: 'Flag discrepancies in notes without including sensitive card or safe data.',
-            response_type: 'yes_no',
-            required: true,
-            blocking: true,
-            allow_na: false,
-          },
-          {
-            id: 'close-bags-count',
-            title: 'How many bundles of shopping bags remain in front stock?',
-            instructions: 'Flag if fewer than 3 bundles remain.',
-            response_type: 'number',
-            min_acceptable: 3,
-            required: false,
-            blocking: false,
-            allow_na: false,
-          },
-        ],
-      },
-      {
-        id: 'sec-close-4',
-        title: '4. Cleaning, supplies & final walkthrough',
-        items: [
-          {
-            id: 'close-cleaning',
-            title: 'Complete assigned back-of-house and counter cleaning tasks',
-            instructions: '',
-            response_type: 'checkbox',
-            required: true,
-            blocking: false,
-            allow_na: false,
-          },
-          {
-            id: 'close-handoff-note',
-            title: 'Handoff note for the next opening shift',
-            instructions: 'Summarize equipment quirks, low supplies, or restock priorities (optional).',
-            response_type: 'text',
-            required: false,
-            blocking: false,
-            allow_na: false,
-          },
-        ],
-      },
-    ],
-  },
-];
+// Starter templates live in src/lib/templates.ts (shared with store seeding).
 
 // Get YYYY-MM-DD in a specific IANA timezone (e.g., 'America/New_York')
 // ============================================================================
@@ -1070,12 +842,20 @@ export default function App() {
   // Store Operations State (Phase 1 & 2: Stores, Templates, Runs, Store-Level Issues)
   const [stores, setStores] = useState<any[]>([]);
   const [selectedStoreId, setSelectedStoreId] = useState<string>('');
-  const [operationalTemplates, setOperationalTemplates] = useState<any[]>(STARTER_OPERATIONAL_TEMPLATES);
+  // Saved store templates keyed by store id (cloud: Firestore listener; local/demo: in-memory).
+  // Effective templates per store = resolveStoreTemplates(storeId, saved).
+  const [savedTemplatesByStore, setSavedTemplatesByStore] = useState<Record<string, StoreTemplate[]>>({});
+  const [templateEditorState, setTemplateEditorState] = useState<{
+    template: StoreTemplate;
+    mode: 'edit' | 'create';
+  } | null>(null);
   const [runs, setRuns] = useState<any[]>([]);
   const [issues, setIssues] = useState<any[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
-  const [startRunModalType, setStartRunModalType] = useState<string | null>(null); // 'opening' | 'closing' | null
+  // Template id to start a run from ('opening' | 'closing' | 'custom-…'); null = closed.
+  const [startRunModalType, setStartRunModalType] = useState<string | null>(null);
   const [activeOpsRole, setActiveOpsRole] = useState<'manager' | 'team_member'>('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
+  const pendingStoreSelectionRef = useRef<string | null>(null);
   const [storeMemberships, setStoreMemberships] = useState<any[]>([]); // [{store_id, role, uid, display_name}] from storeMembers mirror
   const [storeDirectory, setStoreDirectory] = useState<Record<string, any[]>>({});
   const [invitePanelCode, setInvitePanelCode] = useState<string | null>(null);
@@ -1271,10 +1051,22 @@ export default function App() {
       collection(db, 'artifacts', appId, 'storeMembers'),
       where('uid', '==', user.uid)
     );
+    // Only act on memberships the server has committed. A just-created store
+    // (or just-redeemed invite) shows up first as a local pending write; opening
+    // store listeners at that moment races the seat write and Firestore
+    // permanently cancels those listeners with permission-denied.
     const unsubMemberships = onSnapshot(
       membershipsQuery,
+      { includeMetadataChanges: true },
       (snapshot) => {
-        setStoreMemberships(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
+        const committed = snapshot.docs.filter((d) => !d.metadata.hasPendingWrites);
+        setStoreMemberships((prev) => {
+          const next = committed.map((d) => ({ id: d.id, ...d.data() }));
+          const same =
+            prev.length === next.length &&
+            prev.every((p, i) => JSON.stringify(p) === JSON.stringify(next[i]));
+          return same ? prev : next;
+        });
         setOpsLoadError(null);
       },
       (err) => {
@@ -1324,6 +1116,18 @@ export default function App() {
           },
           (err) => {
             console.error(`Error syncing members for store ${store_id}:`, err);
+          }
+        )
+      );
+      unsubs.push(
+        onSnapshot(
+          collection(db, 'artifacts', appId, 'stores', store_id, 'templates'),
+          (snapshot) => {
+            const saved = snapshot.docs.map((d) => ({ ...(d.data() as StoreTemplate), id: d.id }));
+            setSavedTemplatesByStore((prev) => ({ ...prev, [store_id]: saved }));
+          },
+          (err) => {
+            console.error(`Error syncing templates for store ${store_id}:`, err);
           }
         )
       );
@@ -1432,8 +1236,18 @@ export default function App() {
     });
   }, [authReady, user?.uid, user?.displayName, user?.email, isLocalMode, storeMemberships]);
 
-  // Keep selectedStoreId synced with available stores
+  // Keep selectedStoreId synced with available stores. A store the user just
+  // created or joined is selected immediately but only arrives in `stores` once
+  // the server commits it; don't fall back to stores[0] while it is pending.
   useEffect(() => {
+    const pending = pendingStoreSelectionRef.current;
+    if (pending) {
+      if (stores.some((s) => s.id === pending)) {
+        pendingStoreSelectionRef.current = null;
+        if (selectedStoreId !== pending) setSelectedStoreId(pending);
+      }
+      return;
+    }
     if (stores.length > 0 && (!selectedStoreId || !stores.some((s) => s.id === selectedStoreId))) {
       setSelectedStoreId(stores[0].id);
     }
@@ -2073,7 +1887,7 @@ export default function App() {
         setSelectedStoreId(id);
       } else {
         const storeId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        await createStoreWithOwner({
+        const createArgs = {
           db,
           appId,
           uid: user.uid,
@@ -2081,7 +1895,18 @@ export default function App() {
           payload,
           displayName: user.displayName || '',
           email: user.email || '',
-        });
+        };
+        try {
+          await createStoreWithOwner({ ...createArgs, templates: starterTemplatesFor(storeId) });
+        } catch (seedErr: any) {
+          // Rules that predate store templates reject the seeded batch. The batch
+          // is atomic (nothing was written), so create the store without seeds;
+          // it then runs on the built-in starter templates (v1).
+          if (seedErr?.code !== 'permission-denied') throw seedErr;
+          console.warn('Template seeding rejected by rules; creating store without seeded templates.');
+          await createStoreWithOwner(createArgs);
+        }
+        pendingStoreSelectionRef.current = storeId;
         setSelectedStoreId(storeId);
       }
       showToast(`Added store "${payload.name}"`);
@@ -2130,6 +1955,7 @@ export default function App() {
       });
       const roleDisplay = invite.role === 'team' ? 'team member' : invite.role;
       showToast(`Joined "${storeName}" as ${roleDisplay}`);
+      pendingStoreSelectionRef.current = invite.store_id;
       setSelectedStoreId(invite.store_id);
       setActiveDestination('store-ops');
       return { ok: true };
@@ -2169,21 +1995,110 @@ export default function App() {
     }
   };
 
+  const getStoreTemplates = (storeId: string | null | undefined): StoreTemplate[] =>
+    storeId ? resolveStoreTemplates(storeId, savedTemplatesByStore[storeId] || []) : [];
+
+  const templateActor = () => ({
+    uid: user?.uid || '',
+    name: user ? derivePersonName({ displayName: user.displayName, email: user.email }) : '',
+  });
+
+  // Owner/manager saves an edited template as version N+1. Existing runs are
+  // untouched: each run carries its own template_snapshot.
+  const handleSaveTemplate = async (storeId: string, draft: StoreTemplate) => {
+    if (!user || !storeId) return { ok: false, error: 'Not signed in.' };
+    if (!canEditTemplates) return { ok: false, error: 'Only an owner or manager can edit checklists.' };
+    const current = getStoreTemplates(storeId).find((t) => t.id === draft.id);
+    const nowIso = new Date().toISOString();
+    try {
+      if (!current) {
+        const created = { ...draft, store_id: storeId, version: 1, created_at: nowIso, created_by: user.uid,
+          updated_at: nowIso, updated_by: user.uid, updated_by_name: templateActor().name };
+        if (isLocalMode) {
+          setSavedTemplatesByStore((prev) => ({ ...prev, [storeId]: [...(prev[storeId] || []), created] }));
+        } else {
+          await createTemplate({ db, appId, storeId, template: created });
+        }
+        showToast(`Created "${created.title}"`);
+        return { ok: true };
+      }
+      const next = buildNextVersion(current, draft, templateActor(), nowIso);
+      if (isLocalMode) {
+        setSavedTemplatesByStore((prev) => ({
+          ...prev,
+          [storeId]: [...(prev[storeId] || []).filter((t) => t.id !== next.id), next],
+        }));
+      } else {
+        await saveTemplateVersion({ db, appId, storeId, previous: current, next });
+      }
+      showToast(`Saved "${next.title}" as v${next.version}`);
+      return { ok: true };
+    } catch (err: any) {
+      console.error('Failed to save template:', err);
+      const msg = err?.code === 'permission-denied'
+        ? 'Someone saved a newer version first, or you no longer have edit access. Close and reopen the editor.'
+        : 'Could not save the checklist. Please retry.';
+      return { ok: false, error: msg };
+    }
+  };
+
+  const handleDuplicateTemplate = (storeId: string, source: StoreTemplate) => {
+    if (!canEditTemplates) return;
+    const copy = duplicateTemplate(source, {
+      id: makeTemplateId('custom'),
+      storeId,
+      actor: templateActor(),
+      nowIso: new Date().toISOString(),
+    });
+    setTemplateEditorState({ template: copy, mode: 'create' });
+  };
+
+  const handleNewCustomTemplate = (storeId: string) => {
+    if (!canEditTemplates) return;
+    const tpl = newCustomTemplate({
+      id: makeTemplateId('custom'),
+      title: 'Mid-day check',
+      storeId,
+      actor: templateActor(),
+      nowIso: new Date().toISOString(),
+    });
+    setTemplateEditorState({ template: tpl, mode: 'create' });
+  };
+
+  const handleDeleteCustomTemplate = async (storeId: string, tpl: StoreTemplate) => {
+    if (!canEditTemplates || templateKind(tpl) !== 'custom') return;
+    try {
+      if (isLocalMode) {
+        setSavedTemplatesByStore((prev) => ({
+          ...prev,
+          [storeId]: (prev[storeId] || []).filter((t) => t.id !== tpl.id),
+        }));
+      } else {
+        await deleteCustomTemplate({ db, appId, storeId, templateId: tpl.id });
+      }
+      showToast(`Deleted "${tpl.title}". Past runs keep their copy.`);
+    } catch (err) {
+      console.error('Failed to delete template:', err);
+      showToast('Could not delete the checklist.', { type: 'error' });
+    }
+  };
+
   const handleStartChecklistRun = async ({
     storeId,
-    type,
+    templateId,
     operationalDate,
     shiftLabel,
   }: {
     storeId: string;
-    type: string;
+    templateId: string;
     operationalDate: string;
     shiftLabel?: string;
   }) => {
     if (!user || !storeId) return;
     const store = stores.find((s) => s.id === storeId);
-    const template = operationalTemplates.find((t) => t.type === type);
+    const template = getStoreTemplates(storeId).find((t) => t.id === templateId);
     if (!store || !template) return;
+    const type = templateKind(template);
 
     const now = new Date().toISOString();
     const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
@@ -2192,7 +2107,7 @@ export default function App() {
       store_name: store.name,
       store_timezone: store.timezone,
       operational_date: operationalDate,
-      shift_label: (shiftLabel || (type === 'opening' ? 'Morning Opening' : 'Evening Closing')).trim(),
+      shift_label: (shiftLabel || defaultShiftLabel(template)).trim(),
       type,
       template_id: template.id,
       template_version: template.version || 1,
@@ -2386,7 +2301,7 @@ export default function App() {
               store_id: targetRun.store_id,
               source_run_id: runId,
               source_run_label: `${
-                targetRun.type === 'opening' ? 'Store Opening' : 'Store Closing'
+                runChecklistLabel(targetRun)
               } · ${targetRun.operational_date}`,
               source_item_id: itemId,
               linked_run_ids: [runId],
@@ -2484,7 +2399,7 @@ export default function App() {
               store_id: targetRun.store_id,
               source_run_id: runId,
               source_run_label: `${
-                targetRun.type === 'opening' ? 'Store Opening' : 'Store Closing'
+                runChecklistLabel(targetRun)
               } · ${targetRun.operational_date}`,
               source_item_id: itemId,
               linked_run_ids: [runId],
@@ -2969,6 +2884,11 @@ export default function App() {
     [stores, selectedStoreId]
   );
 
+  const activeStoreTemplates = useMemo(
+    () => (activeStore ? resolveStoreTemplates(activeStore.id, savedTemplatesByStore[activeStore.id] || []) : []),
+    [activeStore, savedTemplatesByStore]
+  );
+
   const activeRun = useMemo(
     () => runs.find((r) => r.id === activeRunId) || null,
     [runs, activeRunId]
@@ -2985,6 +2905,11 @@ export default function App() {
     if (isLocalMode) return activeOpsRole;
     return myStoreRole === 'owner' || myStoreRole === 'manager' ? 'manager' : 'team_member';
   }, [isLocalMode, activeOpsRole, myStoreRole]);
+
+  // Template editing (UI gate; firestore.rules is the source of truth).
+  const canEditTemplates = isLocalMode
+    ? activeOpsRole === 'manager'
+    : myStoreRole === 'owner' || myStoreRole === 'manager';
 
   const myRoleLabel = useMemo(() => {
     if (isLocalMode) return activeOpsRole === 'manager' ? 'Manager' : 'Team member';
@@ -3190,7 +3115,7 @@ export default function App() {
               />
               Templates
             </span>
-            <span className="text-xs text-[#7A766F]">{operationalTemplates.length}</span>
+            <span className="text-xs text-[#7A766F]">{activeStoreTemplates.length}</span>
           </button>
         </nav>
 
@@ -3294,6 +3219,14 @@ export default function App() {
                 className="px-3 py-1 rounded-lg bg-[#E05A47] hover:bg-[#c94d3c] font-medium"
               >
                 Use Loop for my store
+              </button>
+              {/* The sidebar's Exit demo is hidden below md (768px); mirror it here. */}
+              <button
+                type="button"
+                onClick={exitDemoMode}
+                className="md:hidden px-3 py-1 rounded-lg border border-white/30 hover:bg-white/10 font-medium"
+              >
+                Exit demo
               </button>
             </span>
           </div>
@@ -3400,8 +3333,15 @@ export default function App() {
 
               {activeDestination === 'templates' && (
                 <TemplatesPlaceholderView
-                  operationalTemplates={operationalTemplates}
+                  storeTemplates={activeStoreTemplates}
+                  activeStore={activeStore}
                   stores={stores}
+                  onSelectStore={setSelectedStoreId}
+                  canEditTemplates={canEditTemplates && Boolean(activeStore)}
+                  onEditTemplate={(tpl) => setTemplateEditorState({ template: tpl, mode: 'edit' })}
+                  onDuplicateTemplate={(tpl) => activeStore && handleDuplicateTemplate(activeStore.id, tpl)}
+                  onNewCustomTemplate={() => activeStore && handleNewCustomTemplate(activeStore.id)}
+                  onDeleteTemplate={(tpl) => activeStore && handleDeleteCustomTemplate(activeStore.id, tpl)}
                   onStartRun={(type) => {
                     if (stores.length === 0) {
                       setActiveDestination('store-ops');
@@ -3426,7 +3366,8 @@ export default function App() {
                   issues={issues}
                   activeRole={effectiveOpsRole}
                   onChangeRole={setActiveOpsRole}
-                  onStartRun={(type) => setStartRunModalType(type)}
+                  onStartRun={(templateId) => setStartRunModalType(templateId)}
+                  customTemplates={activeStoreTemplates.filter((t) => templateKind(t) === 'custom')}
                   onOpenRun={(runId) => {
                     setActiveRunId(runId);
                     setActiveDestination('run-detail');
@@ -3571,12 +3512,24 @@ export default function App() {
         </button>
       </nav>
 
+      {templateEditorState && activeStore && (
+        <TemplateEditor
+          key={templateEditorState.template.id}
+          template={templateEditorState.template}
+          mode={templateEditorState.mode}
+          storeName={activeStore.name}
+          onClose={() => setTemplateEditorState(null)}
+          onSave={(draft) => handleSaveTemplate(activeStore.id, draft)}
+        />
+      )}
+
       {/* ==================================================================== */}
       {/* START / RESUME STORE RUN MODAL                                       */}
       {/* ==================================================================== */}
       {startRunModalType && (
         <StartChecklistRunModal
-          type={startRunModalType}
+          templateId={startRunModalType}
+          getTemplates={getStoreTemplates}
           stores={stores}
           initialStoreId={activeStore?.id || stores[0]?.id}
           existingRuns={runs}
@@ -3690,72 +3643,165 @@ export default function App() {
 // VIEW 4: TEMPLATES DESTINATION (Store Operations + Personal Roadmap)
 // ============================================================================
 function TemplatesPlaceholderView({
-  operationalTemplates,
+  storeTemplates = [],
+  activeStore,
+  stores = [],
+  onSelectStore,
+  canEditTemplates = false,
+  onEditTemplate,
+  onDuplicateTemplate,
+  onNewCustomTemplate,
+  onDeleteTemplate,
   onStartRun,
   onOpenCreateList,
   onLoadDemoData,
   hasLists,
   onUseTemplate,
+}: {
+  storeTemplates?: StoreTemplate[];
+  activeStore?: any;
+  stores?: any[];
+  onSelectStore?: (id: string) => void;
+  canEditTemplates?: boolean;
+  onEditTemplate?: (tpl: StoreTemplate) => void;
+  onDuplicateTemplate?: (tpl: StoreTemplate) => void;
+  onNewCustomTemplate?: () => void;
+  onDeleteTemplate?: (tpl: StoreTemplate) => void;
+  onStartRun: (templateId: string) => void;
+  onOpenCreateList: () => void;
+  onLoadDemoData: () => void;
+  hasLists: boolean;
+  onUseTemplate: (tpl: any) => void;
 }) {
-  const [previewTpl, setPreviewTpl] = useState(null);
+  const [previewTpl, setPreviewTpl] = useState<StoreTemplate | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8 min-w-0">
       <header>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">Templates</h1>
         <p className="text-sm text-[#5C5954] mt-1">
-          Start an independent store checklist run from an operational template, or organize
-          personal routines.
+          Store checklists for each location, plus personal routines.
         </p>
       </header>
 
-      {/* Store Operations Templates (Active in Phase 1) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
-            Store Operations
-          </h2>
-          <span className="text-xs text-[#7A766F]">Creates an isolated run snapshot</span>
+      <section className="space-y-3 min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex flex-wrap items-center gap-2">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+              Store checklists
+            </h2>
+            {stores.length > 1 && onSelectStore ? (
+              <select
+                aria-label="Templates for store"
+                value={activeStore?.id || ''}
+                onChange={(e) => onSelectStore(e.target.value)}
+                className="max-w-full min-w-0 truncate rounded-lg bg-white border border-[#E6E2D8] px-2 py-1 text-xs font-semibold text-[#1C1B1A]"
+              >
+                {stores.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name}
+                  </option>
+                ))}
+              </select>
+            ) : activeStore ? (
+              <span className="text-xs font-semibold text-[#1C1B1A] truncate">· {activeStore.name}</span>
+            ) : null}
+          </div>
+          {canEditTemplates && activeStore && onNewCustomTemplate && (
+            <button
+              onClick={onNewCustomTemplate}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-white text-xs font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add custom checklist
+            </button>
+          )}
         </div>
+        {!canEditTemplates && activeStore && (
+          <p className="text-[11px] text-[#7A766F]">
+            Owners and managers can edit checklists. You can preview and start them.
+          </p>
+        )}
+        {!activeStore && (
+          <p className="text-xs text-[#7A766F]">Add or join a store to see its checklists.</p>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {operationalTemplates.map((tpl) => {
-            const totalItems = tpl.sections.reduce((acc, s) => acc + s.items.length, 0);
-            const blockingCount = tpl.sections.reduce(
-              (acc, s) => acc + s.items.filter((i) => i.blocking).length,
-              0
-            );
+          {storeTemplates.map((tpl) => {
+            const kind = templateKind(tpl);
+            const totalItems = countTemplateItems(tpl);
+            const blockingCount = countBlockingItems(tpl);
             return (
               <div
                 key={tpl.id}
-                className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs"
+                data-testid={`template-card-${tpl.id}`}
+                className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs min-w-0"
               >
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                <div className="space-y-1.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
-                      {tpl.type === 'opening' ? 'Opening Check-in' : 'Closing Wrap-up'}
+                      {kind === 'opening' ? 'Opening check-in' : kind === 'closing' ? 'Closing wrap-up' : 'Custom checklist'}
                     </span>
                     <span className="text-[11px] text-[#7A766F]">v{tpl.version}</span>
                   </div>
-                  <h3 className="text-base font-bold text-[#1C1B1A]">{tpl.title}</h3>
-                  <p className="text-xs text-[#5C5954] leading-relaxed">{tpl.description}</p>
+                  <h3 className="text-base font-bold text-[#1C1B1A] break-words">{tpl.title}</h3>
+                  {tpl.description && (
+                    <p className="text-xs text-[#5C5954] leading-relaxed">{tpl.description}</p>
+                  )}
                   <p className="text-[11px] text-[#7A766F] pt-1">
                     {tpl.sections.length} sections · {totalItems} checks · {blockingCount} blocking
+                    {tpl.updated_by_name && !tpl.is_starter ? ` · edited by ${tpl.updated_by_name}` : ''}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     onClick={() => setPreviewTpl(tpl)}
                     className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
                   >
                     Preview
                   </button>
+                  {canEditTemplates && onEditTemplate && (
+                    <button
+                      onClick={() => onEditTemplate(tpl)}
+                      className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {canEditTemplates && onDuplicateTemplate && (
+                    <button
+                      onClick={() => onDuplicateTemplate(tpl)}
+                      className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                    >
+                      Duplicate
+                    </button>
+                  )}
+                  {canEditTemplates && kind === 'custom' && onDeleteTemplate && (
+                    confirmDeleteId === tpl.id ? (
+                      <button
+                        onClick={() => {
+                          setConfirmDeleteId(null);
+                          onDeleteTemplate(tpl);
+                        }}
+                        className="px-3 py-2 rounded-xl bg-red-50 text-[#B3261E] text-xs font-semibold"
+                      >
+                        Confirm delete
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => setConfirmDeleteId(tpl.id)}
+                        className="px-3 py-2 rounded-xl text-[#B3261E] hover:bg-red-50 text-xs font-semibold"
+                      >
+                        Delete
+                      </button>
+                    )
+                  )}
                   <button
-                    onClick={() => onStartRun(tpl.type)}
-                    className="flex-1 px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+                    onClick={() => onStartRun(tpl.id)}
+                    className="flex-1 min-w-[8rem] px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
                   >
-                    {tpl.type === 'opening' ? 'Start opening' : 'Start closing'}
+                    {templateStartLabel(tpl)}
                   </button>
                 </div>
               </div>
@@ -3901,13 +3947,13 @@ function TemplatesPlaceholderView({
               </button>
               <button
                 onClick={() => {
-                  const type = previewTpl.type;
+                  const id = previewTpl.id;
                   setPreviewTpl(null);
-                  onStartRun(type);
+                  onStartRun(id);
                 }}
                 className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-xs font-semibold hover:bg-[#c94b39]"
               >
-                {previewTpl.type === 'opening' ? 'Start opening' : 'Start closing'}
+                {templateStartLabel(previewTpl)}
               </button>
             </div>
           </div>
@@ -3950,6 +3996,7 @@ function StoreOpsHomeView({
   onResolveIssue,
   onReopenIssue,
   onCreateManualIssue,
+  customTemplates = [],
 }: any) {
   const [showAddStore, setShowAddStore] = useState(false);
   const [newStoreName, setNewStoreName] = useState('');
@@ -4244,6 +4291,31 @@ function StoreOpsHomeView({
             />
           </div>
 
+          {/* Custom checklists (e.g. a mid-day check) */}
+          {customTemplates.length > 0 && (
+            <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#EAE6DD]">
+              <h3 className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+                Other checklists
+              </h3>
+              {customTemplates.map((tpl: StoreTemplate) => (
+                <div key={tpl.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[#1C1B1A] break-words">{tpl.title}</p>
+                    <p className="text-[11px] text-[#7A766F]">
+                      v{tpl.version} · {countTemplateItems(tpl)} checks
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => onStartRun(tpl.id)}
+                    className="shrink-0 px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold"
+                  >
+                    {templateStartLabel(tpl)}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Manager / Shift Attention Summary Bar */}
           {openStoreIssues.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
@@ -4492,7 +4564,7 @@ function StoreOpsHomeView({
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-semibold text-[#1C1B1A]">
                             {run.template_snapshot?.title ||
-                              (run.type === 'opening' ? 'Store Opening' : 'Store Closing')}
+                              runChecklistLabel(run)}
                           </span>
                           <span className="text-xs text-[#7A766F]">· {run.shift_label}</span>
                         </div>
@@ -4860,7 +4932,7 @@ function StoreIssueCard({
                     onClick={() => onOpenRun(lr.id)}
                     className="underline font-medium text-[#3B6E9C] hover:text-[#1C1B1A]"
                   >
-                    {lr.type === 'opening' ? 'Opening' : 'Closing'} ({lr.operational_date})
+                    {runShortLabel(lr)} ({lr.operational_date})
                   </button>
                 ))}
               </div>
@@ -5125,24 +5197,42 @@ function StoreIssueCard({
 // MODAL: START OR RESUME CHECKLIST RUN (Prevents Accidental Duplicates)
 // ============================================================================
 function StartChecklistRunModal({
-  type,
-  stores,
+  templateId,
+  getTemplates,
+  stores: allStores,
   initialStoreId,
   existingRuns,
   unresolvedIssues = [],
   onClose,
   onStart,
   onResume,
+}: {
+  templateId: string;
+  getTemplates: (storeId: string) => StoreTemplate[];
+  stores: any[];
+  initialStoreId?: string;
+  existingRuns: any[];
+  unresolvedIssues?: any[];
+  onClose: () => void;
+  onStart: (args: { storeId: string; templateId: string; operationalDate: string; shiftLabel: string }) => void;
+  onResume: (runId: string) => void;
 }) {
-  const [storeId, setStoreId] = useState(initialStoreId || stores[0]?.id || '');
+  // Opening/closing exist in every store; a custom checklist belongs to one store.
+  const stores = allStores.filter((st) => getTemplates(st.id).some((t) => t.id === templateId));
+  const [storeId, setStoreId] = useState(
+    stores.find((st) => st.id === initialStoreId)?.id || stores[0]?.id || ''
+  );
   const selectedStore = stores.find((s) => s.id === storeId) || stores[0];
+  const template = getTemplates(storeId).find((t) => t.id === templateId);
+  const type = template ? templateKind(template) : templateId;
+  const runNoun = type === 'custom' ? `"${template?.title || 'checklist'}"` : `${type}`;
   const defaultOpDate = selectedStore
     ? getOperationalDateInTimezone(selectedStore.timezone)
     : getTodayLocalYYYYMMDD();
 
   const [operationalDate, setOperationalDate] = useState(defaultOpDate);
   const [shiftLabel, setShiftLabel] = useState(
-    type === 'opening' ? 'Morning Opening' : 'Evening Closing'
+    template ? defaultShiftLabel(template) : 'Checklist'
   );
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
 
@@ -5156,7 +5246,7 @@ function StartChecklistRunModal({
   const matchingRuns = existingRuns.filter(
     (r) =>
       r.store_id === storeId &&
-      r.type === type &&
+      (type === 'custom' ? r.template_id === templateId : r.type === type) &&
       r.operational_date === operationalDate
   );
 
@@ -5168,7 +5258,7 @@ function StartChecklistRunModal({
       setConfirmDuplicate(true);
       return;
     }
-    onStart({ storeId, type, operationalDate, shiftLabel });
+    onStart({ storeId, templateId, operationalDate, shiftLabel });
   };
 
   return (
@@ -5184,7 +5274,11 @@ function StartChecklistRunModal({
               Store Operations
             </span>
             <h2 className="text-lg font-bold text-[#1C1B1A]">
-              {type === 'opening' ? 'Start Store Opening' : 'Start Store Closing'}
+              {type === 'opening'
+                ? 'Start Store Opening'
+                : type === 'closing'
+                ? 'Start Store Closing'
+                : `Start ${template?.title || 'checklist'}`}
             </h2>
           </div>
           <button
@@ -5269,7 +5363,7 @@ function StartChecklistRunModal({
                 <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <div className="text-xs text-amber-900 space-y-1">
                   <p className="font-semibold">
-                    An {type} run already exists for {selectedStore?.name} on {operationalDate}.
+                    A {runNoun} run already exists for {selectedStore?.name} on {operationalDate}.
                   </p>
                   <p>Resume the existing run to avoid duplicate records, or confirm an extra shift.</p>
                 </div>
@@ -5298,7 +5392,7 @@ function StartChecklistRunModal({
                   onChange={(e) => setConfirmDuplicate(e.target.checked)}
                   className="rounded border-amber-400 text-[#E05A47] focus:ring-[#E05A47]"
                 />
-                <span>Create an additional {type} run for a separate shift</span>
+                <span>Create an additional {runNoun} run for a separate shift</span>
               </label>
             </div>
           )}
@@ -5316,7 +5410,11 @@ function StartChecklistRunModal({
               disabled={matchingRuns.length > 0 && !confirmDuplicate}
               className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
             >
-              {matchingRuns.length > 0 ? 'Start additional run' : `Start ${type}`}
+              {matchingRuns.length > 0
+                ? 'Start additional run'
+                : template
+                ? templateStartLabel(template)
+                : 'Start'}
             </button>
           </div>
         </form>
@@ -6145,7 +6243,11 @@ function ChecklistRunDetailView({
           <>
             <div className="space-y-1">
               <h3 className="text-sm font-bold text-[#1C1B1A]">
-                {run.type === 'opening' ? 'Opening Summary & Sign-Off' : 'Closing Handoff & Sign-Off'}
+                {run.type === 'opening'
+                  ? 'Opening Summary & Sign-Off'
+                  : run.type === 'closing'
+                  ? 'Closing Handoff & Sign-Off'
+                  : 'Checklist Sign-Off'}
               </h3>
               <p className="text-xs text-[#5C5954]">{evaluation.outcomeReason}</p>
             </div>
@@ -6220,7 +6322,9 @@ function ChecklistRunDetailView({
               >
                 {run.type === 'opening'
                   ? `Submit opening (${evaluation.outcomeLabel})`
-                  : `Submit closing (${evaluation.outcomeLabel})`}
+                  : run.type === 'closing'
+                  ? `Submit closing (${evaluation.outcomeLabel})`
+                  : `Submit checklist (${evaluation.outcomeLabel})`}
               </button>
             </div>
           </>
