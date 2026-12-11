@@ -142,6 +142,134 @@ describe('store membership cannot be self-created or escalated', () => {
       setDoc(doc(authed('m1'), P('stores/s1/members/newt2')), { role: 'team', added_by: 'm1' })
     );
   });
+  it('a member can update their own display_name on member + mirror docs without escalating role', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t1')), {
+        display_name: 'Taylor Brooks',
+        email: 'taylor@store.example',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('t1'), P('storeMembers/s1_t1')), {
+        display_name: 'Taylor Brooks',
+        email: 'taylor@store.example',
+      })
+    );
+    // Cannot smuggle a role change alongside display_name.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t1')), {
+        display_name: 'Taylor Brooks',
+        role: 'manager',
+      })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('storeMembers/s1_t1')), {
+        display_name: 'Taylor Brooks',
+        role: 'manager',
+      })
+    );
+  });
+});
+
+describe('member display_name/email self-update is narrowly scoped', () => {
+  it('a member cannot update another member\'s display_name/email', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1', 't2'] });
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t2')), { display_name: 'Spoofed' })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/t2')), { email: 'spoof@example.com' })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('storeMembers/s1_t2')), { display_name: 'Spoofed' })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/members/owner-1')), { display_name: 'Spoofed' })
+    );
+  });
+  it('a store A member cannot update a member doc in store B', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await seedStore({ storeId: 's2', ownerId: 'owner-2', teamIds: ['t2'] });
+    // No seat in store B: cannot create one via the profile path.
+    await assertFails(
+      setDoc(doc(authed('t1'), P('stores/s2/members/t1')), { role: 'team', display_name: 'Taylor' })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s2/members/t1')), { display_name: 'Taylor' })
+    );
+    await assertFails(
+      setDoc(doc(authed('t1'), P('storeMembers/s2_t1')), { store_id: 's2', uid: 't1', role: 'team', display_name: 'Taylor' })
+    );
+    // Nor any existing store B member doc.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s2/members/t2')), { display_name: 'Taylor' })
+    );
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('storeMembers/s2_t2')), { display_name: 'Taylor' })
+    );
+  });
+  it('a member cannot change role or any other field via the self-update path', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    const seat = doc(authed('t1'), P('stores/s1/members/t1'));
+    const mirror = doc(authed('t1'), P('storeMembers/s1_t1'));
+    await assertFails(updateDoc(seat, { role: 'owner' }));
+    await assertFails(updateDoc(seat, { added_by: 't1' }));
+    await assertFails(updateDoc(seat, { joined_at: 0 }));
+    await assertFails(updateDoc(seat, { display_name: 'Taylor', is_admin: true }));
+    await assertFails(updateDoc(mirror, { role: 'owner' }));
+    await assertFails(updateDoc(mirror, { store_id: 's2' }));
+    await assertFails(updateDoc(mirror, { uid: 'someone-else' }));
+    await assertFails(updateDoc(mirror, { display_name: 'Taylor', is_admin: true }));
+    // Sanity: the allowed fields alone still succeed.
+    await assertSucceeds(updateDoc(seat, { display_name: 'Taylor', email: 't1@store.example' }));
+    await assertSucceeds(updateDoc(mirror, { display_name: 'Taylor', email: 't1@store.example' }));
+  });
+});
+
+describe('submitted runs are immutable at the database level', () => {
+  it('team member and owner are denied response writes on a submitted run until an owner reopens it', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    const run = doc(authed('t1'), P('stores/s1/runs/r1'));
+    await assertSucceeds(setDoc(run, {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    await assertSucceeds(
+      setDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'ok' })
+    );
+    await assertSucceeds(updateDoc(run, {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+      submitted_by_name: 'Team One', outcome: { code: 'ready' },
+    }));
+    // Update of an existing response and create of a new one: denied for every role.
+    for (const uid of ['t1', 'owner-1']) {
+      await assertFails(
+        setDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'changed' })
+      );
+      await assertFails(
+        updateDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item1')), { value: 'changed' })
+      );
+      await assertFails(
+        setDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item2')), { answered: true, value: 'late' })
+      );
+    }
+    // Owner reopens via the run-level path, then edits succeed.
+    await assertSucceeds(updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), {
+      status: 'in_progress', reopen_reason: 'correcting an entry',
+    }));
+    await assertSucceeds(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1/responses/item1')), { value: 'corrected' })
+    );
+    await assertSucceeds(
+      setDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item2')), { answered: true, value: 'late' })
+    );
+  });
+  it('response writes are denied when the parent run does not exist', async () => {
+    await seedStore({ storeId: 's1', teamIds: ['t1'] });
+    await assertFails(
+      setDoc(doc(authed('t1'), P('stores/s1/runs/ghost/responses/item1')), { answered: true })
+    );
+  });
 });
 
 describe('store isolation (A vs B)', () => {
@@ -163,32 +291,44 @@ describe('store isolation (A vs B)', () => {
 });
 
 describe('issue ownership and protected transitions', () => {
-  it('a team member can create an issue; only owner/manager can resolve it', async () => {
+  it('a team member can create an issue; only owner/manager can resolve or reopen it', async () => {
     await seedStore({ storeId: 's1', teamIds: ['t1'] });
     await assertSucceeds(
       setDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
         title: 'Printer failing', status: 'open', blocking: true, store_id: 's1', created_by: 't1',
       })
     );
-    // A member can assign the issue to themselves (status unchanged).
+    // A member can assign/update workaround when status is unchanged.
     await assertSucceeds(
-      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), { assignee_name: 't1' })
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), { assignee_name: 'Alex Rivera' })
     );
     // Resolution without attribution is rejected.
     await assertFails(
-      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
+      updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
         status: 'resolved', resolution_note: 'fixed',
       })
     );
-    // Resolution is manager/owner-only per the permission matrix.
+    // Resolution is manager/owner-only per the deployed security rules.
     await assertFails(
       updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
         status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 't1',
       })
     );
+    // Owner can resolve the issue.
     await assertSucceeds(
       updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
-        status: 'resolved', resolved_note: 'fixed', resolved_at: Date.now(), resolved_by: 'owner-1',
+        status: 'resolved', resolved_note: 'replaced unit', resolved_at: Date.now(), resolved_by: 'owner-1',
+      })
+    );
+    // Team member cannot reopen a resolved issue; owner can.
+    await assertFails(
+      updateDoc(doc(authed('t1'), P('stores/s1/issues/i1')), {
+        status: 'open', reopened_reason: 'still broken',
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/issues/i1')), {
+        status: 'open', reopened_reason: 'came loose again',
       })
     );
   });

@@ -38,11 +38,30 @@ export function mirrorDoc(db, appId, storeId, uid) {
   return doc(db, 'artifacts', appId, 'storeMembers', mirrorId(storeId, uid));
 }
 
+export function derivePersonName({ displayName, email } = {}) {
+  const cleanName = typeof displayName === 'string' ? displayName.trim() : '';
+  if (cleanName) return cleanName;
+  if (typeof email === 'string' && email.includes('@')) {
+    const prefix = email.split('@')[0].trim();
+    if (prefix) return prefix;
+  }
+  return 'Team member';
+}
+
 // Creates a store with the creator seeded as owner.
 // One atomic batch: store doc + owner membership + read mirror.
-export function createStoreWithOwner({ db, appId, uid, storeId, payload }) {
+export function createStoreWithOwner({
+  db,
+  appId,
+  uid,
+  storeId,
+  payload,
+  displayName = '',
+  email = '',
+}) {
   const batch = writeBatch(db);
   const now = new Date().toISOString();
+  const resolvedName = derivePersonName({ displayName, email });
   batch.set(storeDoc(db, appId, storeId), {
     ...payload,
     owner_id: uid,
@@ -50,10 +69,18 @@ export function createStoreWithOwner({ db, appId, uid, storeId, payload }) {
     created_at: payload.created_at || now,
   });
   batch.set(memberDoc(db, appId, storeId, uid), {
-    role: 'owner', added_by: uid, joined_at: now,
+    role: 'owner',
+    added_by: uid,
+    joined_at: now,
+    display_name: resolvedName,
+    ...(email ? { email } : {}),
   });
   batch.set(mirrorDoc(db, appId, storeId, uid), {
-    store_id: storeId, uid, role: 'owner',
+    store_id: storeId,
+    uid,
+    role: 'owner',
+    display_name: resolvedName,
+    ...(email ? { email } : {}),
   });
   return batch.commit();
 }
@@ -72,19 +99,32 @@ export function createInvite({ db, appId, uid, storeId, role = 'team', ttlMs = 7
 // Redeems an invitation: creates the membership + mirror and marks the
 // invite accepted in one atomic batch. The invite token (doc ID) must be
 // valid, pending, and unexpired — enforced again by security rules.
-export function redeemInvite({ db, appId, uid, token, inviteData }) {
+export function redeemInvite({
+  db,
+  appId,
+  uid,
+  token,
+  inviteData,
+  displayName = '',
+  email = '',
+}) {
   const batch = writeBatch(db);
   const now = new Date().toISOString();
+  const resolvedName = derivePersonName({ displayName, email });
   batch.set(memberDoc(db, appId, inviteData.store_id, uid), {
     role: inviteData.role || 'team',
     added_by: inviteData.created_by,
     invite_token: token,
     joined_at: now,
+    display_name: resolvedName,
+    ...(email ? { email } : {}),
   });
   batch.set(mirrorDoc(db, appId, inviteData.store_id, uid), {
     store_id: inviteData.store_id,
     uid,
     role: inviteData.role || 'team',
+    display_name: resolvedName,
+    ...(email ? { email } : {}),
   });
   batch.update(doc(db, 'artifacts', appId, 'storeInvites', token), {
     status: 'accepted',
@@ -107,5 +147,23 @@ export function changeMemberRole({ db, appId, storeId, uid, role }) {
   const batch = writeBatch(db);
   batch.update(memberDoc(db, appId, storeId, uid), { role });
   batch.update(mirrorDoc(db, appId, storeId, uid), { role });
+  return batch.commit();
+}
+
+// Refreshes a member's own display_name across their store memberships & mirrors (e.g. after sign-up profile update).
+export function syncOwnMemberDisplayNames({ db, appId, uid, storeIds = [], displayName = '', email = '' }) {
+  if (!uid || !storeIds.length) return Promise.resolve();
+  const resolvedName = derivePersonName({ displayName, email });
+  const batch = writeBatch(db);
+  storeIds.forEach((storeId) => {
+    batch.update(memberDoc(db, appId, storeId, uid), {
+      display_name: resolvedName,
+      ...(email ? { email } : {}),
+    });
+    batch.update(mirrorDoc(db, appId, storeId, uid), {
+      display_name: resolvedName,
+      ...(email ? { email } : {}),
+    });
+  });
   return batch.commit();
 }

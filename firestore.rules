@@ -127,10 +127,19 @@ service cloud.firestore {
 
         // Role changes: owner only. An owner cannot change their own seat
         // (prevents self-escalation and accidental lockout from the last owner).
-        allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner']
+        // Profile sync: any member may update their own display_name / email only,
+        // without changing role or membership metadata.
+        allow update: if (
+          get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner']
           && request.resource.data.role in ['owner', 'manager', 'team']
           && memberUid != request.auth.uid
-          && request.resource.data.role != 'owner';
+          && request.resource.data.role != 'owner'
+        ) || (
+          signedIn()
+          && memberUid == request.auth.uid
+          && request.resource.data.role == resource.data.role
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['display_name', 'email'])
+        );
       }
     }
 
@@ -171,6 +180,9 @@ service cloud.firestore {
       match /responses/{itemId} {
         allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
         allow create, update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
+          // Submitted runs are immutable for every role. Owners/managers must
+          // reopen the run (status back to in_progress) before editing answers.
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
           // A response may only carry a waiver when written by owner/manager,
           // and a waiver must be attributed to the authorizing actor.
           && (
@@ -265,11 +277,20 @@ service cloud.firestore {
             || get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(request.resource.data.store_id)/members/$(request.auth.uid)).data.role in ['owner', 'manager'])
         && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(request.resource.data.store_id)/members/$(request.resource.data.uid)).data.role == request.resource.data.role;
 
-      allow update: if signedIn()
+      allow update: if (
+        signedIn()
         && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(request.auth.uid)).data.role == 'owner'
         && request.resource.data.uid == resource.data.uid
         && request.resource.data.store_id == resource.data.store_id
-        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(resource.data.uid)).data.role == request.resource.data.role;
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(resource.data.store_id)/members/$(resource.data.uid)).data.role == request.resource.data.role
+      ) || (
+        signedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.store_id == resource.data.store_id
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['display_name', 'email'])
+      );
 
       allow delete: if signedIn()
         && (resource.data.uid == request.auth.uid

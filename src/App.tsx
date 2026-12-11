@@ -11,6 +11,7 @@ import {
   getFirestore,
   collection,
   doc,
+  setDoc,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -35,11 +36,13 @@ import {
   mirrorId,
   mirrorDoc,
   memberDoc,
+  derivePersonName,
   createStoreWithOwner,
   createInvite,
   redeemInvite,
   removeStoreMember,
   changeMemberRole,
+  syncOwnMemberDisplayNames,
 } from './lib/cloud';
 import { signOutUser } from './lib/auth';
 import {
@@ -166,11 +169,21 @@ const LIST_ICONS = {
   book: BookOpen,
   briefcase: Briefcase,
 };
-// Shorten a user id for display (Phase 2 sharing)
-const shortUid = (uid) => {
+// Format a person's label without ever rendering a raw UID
+const formatMemberLabel = (
+  uid: string | null | undefined,
+  memberLookup: Record<string, { display_name?: string; email?: string; role?: string }> = {},
+  currentUserUid = '',
+  currentUserLabel = ''
+): string => {
   if (!uid) return '';
+  if (uid === currentUserUid) return currentUserLabel || 'You';
   if (uid.startsWith('local-')) return 'You (Local)';
-  return `User ${uid.slice(0, 6)}`;
+  const known = memberLookup[uid];
+  if (known?.display_name && known.display_name.trim()) return known.display_name.trim();
+  if (known?.email && known.email.includes('@')) return known.email.split('@')[0];
+  if (uid.includes('@')) return uid.split('@')[0];
+  return 'Teammate';
 };
 
 // Phase 3: Personal life & project starter templates ("Use template" creates a real list)
@@ -984,6 +997,7 @@ function buildStoreOpsDemoSeed(ownerId) {
       resolved_by: null,
       resolved_at: null,
       resolution_note: '',
+      created_by: ownerId,
       created_by_name: 'Jordan Lee (Demo Closer)',
       created_at: now,
       reopen_history: [],
@@ -1016,6 +1030,7 @@ function buildStoreOpsDemoSeed(ownerId) {
       resolved_by: null,
       resolved_at: null,
       resolution_note: '',
+      created_by: 'demo-closer-uid',
       created_by_name: 'Jordan Lee (Demo Closer)',
       created_at: now,
       reopen_history: [],
@@ -1038,51 +1053,52 @@ function buildStoreOpsDemoSeed(ownerId) {
 // ============================================================================
 export default function App() {
   // Auth & Persistence Mode
-  const [user, setUser] = useState(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [isLocalMode, setIsLocalMode] = useState(!isFirebaseConfigured);
-  const [authFatal, setAuthFatal] = useState(null);
+  const [user, setUser] = useState<any>(null);
+  const [authReady, setAuthReady] = useState<boolean>(false);
+  const [isLocalMode, setIsLocalMode] = useState<boolean>(!isFirebaseConfigured);
+  const [authFatal, setAuthFatal] = useState<string | null>(null);
   // Demo mode: an in-memory sample store anyone can explore without an account.
   // Nothing is read from or written to Firebase while it is active.
-  const [demoMode, setDemoMode] = useState(false);
-  const demoModeRef = useRef(false);
+  const [demoMode, setDemoMode] = useState<boolean>(false);
+  const demoModeRef = useRef<boolean>(false);
 
   // Core Data State
-  const [lists, setLists] = useState([]);
-  const [tasks, setTasks] = useState([]);
-  const [loadingData, setLoadingData] = useState(true);
-  const [syncError, setSyncError] = useState(null);
+  const [lists, setLists] = useState<any[]>([]);
+  const [tasks, setTasks] = useState<any[]>([]);
+  const [loadingData, setLoadingData] = useState<boolean>(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
   // Store Operations State (Phase 1 & 2: Stores, Templates, Runs, Store-Level Issues)
-  const [stores, setStores] = useState([]);
-  const [selectedStoreId, setSelectedStoreId] = useState('');
-  const [operationalTemplates, setOperationalTemplates] = useState(STARTER_OPERATIONAL_TEMPLATES);
-  const [runs, setRuns] = useState([]);
-  const [issues, setIssues] = useState([]);
-  const [activeRunId, setActiveRunId] = useState(null);
-  const [startRunModalType, setStartRunModalType] = useState(null); // 'opening' | 'closing' | null
-  const [activeOpsRole, setActiveOpsRole] = useState('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
-  const [storeMemberships, setStoreMemberships] = useState([]); // [{store_id, role, uid}] from storeMembers mirror
-  const [invitePanelCode, setInvitePanelCode] = useState(null);
-  const [joinCode, setJoinCode] = useState('');
-  const [opsLoadError, setOpsLoadError] = useState(null);
+  const [stores, setStores] = useState<any[]>([]);
+  const [selectedStoreId, setSelectedStoreId] = useState<string>('');
+  const [operationalTemplates, setOperationalTemplates] = useState<any[]>(STARTER_OPERATIONAL_TEMPLATES);
+  const [runs, setRuns] = useState<any[]>([]);
+  const [issues, setIssues] = useState<any[]>([]);
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [startRunModalType, setStartRunModalType] = useState<string | null>(null); // 'opening' | 'closing' | null
+  const [activeOpsRole, setActiveOpsRole] = useState<'manager' | 'team_member'>('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
+  const [storeMemberships, setStoreMemberships] = useState<any[]>([]); // [{store_id, role, uid, display_name}] from storeMembers mirror
+  const [storeDirectory, setStoreDirectory] = useState<Record<string, any[]>>({});
+  const [invitePanelCode, setInvitePanelCode] = useState<string | null>(null);
+  const [joinCode, setJoinCode] = useState<string>('');
+  const [opsLoadError, setOpsLoadError] = useState<string | null>(null);
 
   // Navigation & UI State
-  const [activeDestination, setActiveDestination] = useState('today'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
-  const [selectedListId, setSelectedListId] = useState(null);
-  const [selectedTaskId, setSelectedTaskId] = useState(null);
-  const [shareModalListId, setShareModalListId] = useState(null);
-  const [isCreateListOpen, setIsCreateListOpen] = useState(false);
-  const [showCompletedTasks, setShowCompletedTasks] = useState(false);
+  const [activeDestination, setActiveDestination] = useState<string>('today'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
+  const [selectedListId, setSelectedListId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [shareModalListId, setShareModalListId] = useState<string | null>(null);
+  const [isCreateListOpen, setIsCreateListOpen] = useState<boolean>(false);
+  const [showCompletedTasks, setShowCompletedTasks] = useState<boolean>(false);
 
   // Celebration tracking (prevent repeated celebration after refresh)
-  const celebratedListIdsRef = useRef(new Set());
-  const [celebratingListId, setCelebratingListId] = useState(null);
+  const celebratedListIdsRef = useRef<Set<string>>(new Set());
+  const [celebratingListId, setCelebratingListId] = useState<string | null>(null);
 
   // Toast & Undo State
-  const [toast, setToast] = useState(null);
-  const toastTimeoutRef = useRef(null);
+  const [toast, setToast] = useState<any>(null);
+  const toastTimeoutRef = useRef<any>(null);
 
-  const showToast = (message, options = {}) => {
+  const showToast = (message: string, options: any = {}) => {
     if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
     setToast({
       id: Date.now(),
@@ -1275,9 +1291,10 @@ export default function App() {
       setStores([]);
       setRuns([]);
       setIssues([]);
+      setStoreDirectory({});
       return;
     }
-    const unsubs = [];
+    const unsubs: Array<() => void> = [];
     storeMemberships.forEach(({ store_id }) => {
       if (!store_id) return;
       unsubs.push(
@@ -1300,20 +1317,78 @@ export default function App() {
       );
       unsubs.push(
         onSnapshot(
+          collection(db, 'artifacts', appId, 'stores', store_id, 'members'),
+          (snapshot) => {
+            const membersList = snapshot.docs.map((d) => ({ uid: d.id, ...d.data() }));
+            setStoreDirectory((prev) => ({ ...prev, [store_id]: membersList }));
+          },
+          (err) => {
+            console.error(`Error syncing members for store ${store_id}:`, err);
+          }
+        )
+      );
+      let runDocMap: Record<string, any> = {};
+      const subRespMap: Record<string, Record<string, any>> = {};
+      const respUnsubs: Record<string, () => void> = {};
+
+      const publishStoreRuns = () => {
+        const mergedRuns = Object.values(runDocMap).map((r) => ({
+          ...r,
+          responses: {
+            ...(r.responses || {}),
+            ...(subRespMap[r.id] || {}),
+          },
+        }));
+        setRuns((prev) => {
+          const next = [...prev.filter((r) => r.store_id !== store_id), ...mergedRuns];
+          next.sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''));
+          return next;
+        });
+      };
+
+      unsubs.push(
+        onSnapshot(
           collection(db, 'artifacts', appId, 'stores', store_id, 'runs'),
           (snapshot) => {
-            const fetched = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
-            setRuns((prev) => {
-              const next = [...prev.filter((r) => r.store_id !== store_id), ...fetched];
-              next.sort((a, b) => (b.started_at || '').localeCompare(a.started_at || ''));
-              return next;
+            const nextMap: Record<string, any> = {};
+            snapshot.docs.forEach((d) => {
+              const rId = d.id;
+              nextMap[rId] = { id: rId, ...d.data() };
+              if (!respUnsubs[rId]) {
+                respUnsubs[rId] = onSnapshot(
+                  collection(db, 'artifacts', appId, 'stores', store_id, 'runs', rId, 'responses'),
+                  (respSnap) => {
+                    const itemMap: Record<string, any> = {};
+                    respSnap.docs.forEach((rd) => {
+                      itemMap[rd.id] = rd.data();
+                    });
+                    subRespMap[rId] = itemMap;
+                    publishStoreRuns();
+                  },
+                  (err) => {
+                    console.error(`Error syncing run responses for ${rId}:`, err);
+                  }
+                );
+              }
             });
+            Object.keys(respUnsubs).forEach((oldId) => {
+              if (!nextMap[oldId]) {
+                respUnsubs[oldId]();
+                delete respUnsubs[oldId];
+                delete subRespMap[oldId];
+              }
+            });
+            runDocMap = nextMap;
+            publishStoreRuns();
           },
           (err) => {
             console.error(`Error syncing runs for store ${store_id}:`, err);
           }
         )
       );
+      unsubs.push(() => {
+        Object.values(respUnsubs).forEach((u) => u());
+      });
       unsubs.push(
         onSnapshot(
           collection(db, 'artifacts', appId, 'stores', store_id, 'issues'),
@@ -1333,6 +1408,29 @@ export default function App() {
     });
     return () => unsubs.forEach((u) => u());
   }, [authReady, user, isLocalMode, storeMemberships]);
+
+  // Keep own member + mirror display_name in sync when Auth profile updates
+  useEffect(() => {
+    if (!authReady || !user || isLocalMode || !db || storeMemberships.length === 0) return;
+    const expectedName = derivePersonName({
+      displayName: user.displayName,
+      email: user.email,
+    });
+    const staleStoreIds = storeMemberships
+      .filter((m) => m.store_id && m.display_name !== expectedName)
+      .map((m) => m.store_id);
+    if (staleStoreIds.length === 0) return;
+    syncOwnMemberDisplayNames({
+      db,
+      appId,
+      uid: user.uid,
+      storeIds: staleStoreIds,
+      displayName: user.displayName || '',
+      email: user.email || '',
+    }).catch((err) => {
+      console.error('Failed to sync own member display_name:', err);
+    });
+  }, [authReady, user?.uid, user?.displayName, user?.email, isLocalMode, storeMemberships]);
 
   // Keep selectedStoreId synced with available stores
   useEffect(() => {
@@ -1832,7 +1930,7 @@ export default function App() {
       } else {
         await migrateListToShared(listId, [user.uid, uid]);
       }
-      showToast(`Shared "${list.title}" with ${shortUid(uid)}`);
+      showToast(`Shared "${list.title}" with ${formatMemberLabel(uid, memberLookup, user.uid, currentUserDisplayName)}`);
     } catch (err) {
       console.error('Failed to share list:', err);
       showToast('Could not share this list. Check Firestore rules.', { type: 'error' });
@@ -1975,7 +2073,15 @@ export default function App() {
         setSelectedStoreId(id);
       } else {
         const storeId = `s_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-        await createStoreWithOwner({ db, appId, uid: user.uid, storeId, payload });
+        await createStoreWithOwner({
+          db,
+          appId,
+          uid: user.uid,
+          storeId,
+          payload,
+          displayName: user.displayName || '',
+          email: user.email || '',
+        });
         setSelectedStoreId(storeId);
       }
       showToast(`Added store "${payload.name}"`);
@@ -2001,7 +2107,7 @@ export default function App() {
 
   // Redeem flow: read first (so the UI can confirm store + role), then the
   // atomic rules-checked redeem (membership + mirror + invite update in one batch).
-  const handleRedeemInvite = async (rawCode) => {
+  const handleRedeemInvite = async (rawCode: string) => {
     if (!user || isLocalMode) return { ok: false, error: 'Invite codes only work in the signed-in app.' };
     const token = (rawCode || '').trim();
     if (!token) return { ok: false, error: 'Enter an invite code.' };
@@ -2013,12 +2119,21 @@ export default function App() {
       const invite = inviteSnap.data();
       const storeSnap = await getDoc(storeDoc(db, appId, invite.store_id));
       const storeName = storeSnap.exists() ? storeSnap.data()?.name : 'the store';
-      await redeemInvite({ db, appId, uid: user.uid, token, inviteData: invite });
-      showToast(`Joined "${storeName}" as ${invite.role}`);
+      await redeemInvite({
+        db,
+        appId,
+        uid: user.uid,
+        token,
+        inviteData: invite,
+        displayName: user.displayName || '',
+        email: user.email || '',
+      });
+      const roleDisplay = invite.role === 'team' ? 'team member' : invite.role;
+      showToast(`Joined "${storeName}" as ${roleDisplay}`);
       setSelectedStoreId(invite.store_id);
       setActiveDestination('store-ops');
       return { ok: true };
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to redeem invite:', err);
       const denied = err?.code === 'permission-denied';
       return {
@@ -2029,14 +2144,49 @@ export default function App() {
       };
     }
   };
-  const handleStartChecklistRun = async ({ storeId, type, operationalDate, shiftLabel }) => {
+
+  const handleRemoveStoreMember = async (memberUid: string) => {
+    if (!user || isLocalMode || !selectedStoreId || !memberUid) return;
+    if (myStoreRole !== 'owner' && myStoreRole !== 'manager') return;
+    try {
+      await removeStoreMember({ db, appId, storeId: selectedStoreId, uid: memberUid });
+      showToast('Removed member from store');
+    } catch (err) {
+      console.error('Failed to remove store member:', err);
+      showToast('Could not remove member.', { type: 'error' });
+    }
+  };
+
+  const handleChangeStoreMemberRole = async (memberUid: string, nextRole: string) => {
+    if (!user || isLocalMode || !selectedStoreId || !memberUid) return;
+    if (myStoreRole !== 'owner') return;
+    try {
+      await changeMemberRole({ db, appId, storeId: selectedStoreId, uid: memberUid, role: nextRole });
+      showToast(`Updated member role to ${nextRole === 'team' ? 'Team member' : 'Manager'}`);
+    } catch (err) {
+      console.error('Failed to update member role:', err);
+      showToast('Could not update member role.', { type: 'error' });
+    }
+  };
+
+  const handleStartChecklistRun = async ({
+    storeId,
+    type,
+    operationalDate,
+    shiftLabel,
+  }: {
+    storeId: string;
+    type: string;
+    operationalDate: string;
+    shiftLabel?: string;
+  }) => {
     if (!user || !storeId) return;
     const store = stores.find((s) => s.id === storeId);
     const template = operationalTemplates.find((t) => t.type === type);
     if (!store || !template) return;
 
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'You (Current User)';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const newRun = {
       store_id: store.id,
       store_name: store.name,
@@ -2078,20 +2228,37 @@ export default function App() {
     }
   };
 
-  const handleUpdateRunResponse = async (runId, itemId, responsePatch) => {
+  const handleUpdateRunResponse = async (
+    runId: string,
+    itemId: string,
+    responsePatch: Record<string, any>
+  ) => {
     if (!user || !runId) return;
     const targetRun = runs.find((r) => r.id === runId);
     if (!targetRun || targetRun.status === 'submitted') return;
 
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'You';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const existingResp = targetRun.responses?.[itemId] || {};
-    const nextResp = {
+    const nextResp: Record<string, any> = {
       ...existingResp,
       ...responsePatch,
+      updated_by: user.uid,
       updated_by_name: actorName,
       updated_at: now,
     };
+    if (responsePatch.waived) {
+      nextResp.waived = true;
+      nextResp.waiver_actor = isLocalMode ? 'Manager (Current Session)' : user.uid;
+      nextResp.waiver_actor_name = actorName;
+      nextResp.waiver_at = Date.now();
+    } else if (!nextResp.waived) {
+      delete nextResp.waived;
+      delete nextResp.waiver_reason;
+      delete nextResp.waiver_actor;
+      delete nextResp.waiver_actor_name;
+      delete nextResp.waiver_at;
+    }
 
     const nextResponses = {
       ...(targetRun.responses || {}),
@@ -2164,7 +2331,11 @@ export default function App() {
         );
 
         if (linkedExistingIssue) {
-          // Reference existing issue & append runId to linked_run_ids without duplicating
+          const isOwnCurrentItemIssue =
+            linkedExistingIssue.source_run_id === runId &&
+            linkedExistingIssue.source_item_id === itemId;
+          // Reference existing issue & append runId to linked_run_ids without duplicating.
+          // Only rename title/description when the issue belongs to this run+item (never rename issues linked from earlier shifts).
           setIssues((prev) =>
             prev.map((iss) => {
               if (iss.id !== linkedExistingIssue.id) return iss;
@@ -2173,6 +2344,14 @@ export default function App() {
               );
               return {
                 ...iss,
+                ...(isOwnCurrentItemIssue
+                  ? {
+                      title: computedTitle,
+                      description: computedDescription,
+                      flagged_for_next_opening:
+                        targetRun.type === 'closing' ? true : isFlaggedNextOpening,
+                    }
+                  : {}),
                 linked_run_ids: nextLinkedRuns,
                 workaround: computedWorkaround || iss.workaround || '',
                 owner_name: computedOwner || iss.owner_name || '',
@@ -2225,6 +2404,7 @@ export default function App() {
               resolved_by: null,
               resolved_at: null,
               resolution_note: '',
+              created_by: user.uid,
               created_by_name: actorName,
               created_at: now,
               reopen_history: [],
@@ -2237,10 +2417,22 @@ export default function App() {
         }
       } else {
         const batch = writeBatch(db);
-        const runDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'runs', runId);
-        batch.update(runDoc, { [`responses.${itemId}`]: nextResp });
+        const respDoc = doc(
+          db,
+          'artifacts',
+          appId,
+          'stores',
+          targetRun.store_id,
+          'runs',
+          runId,
+          'responses',
+          itemId
+        );
 
         if (linkedExistingIssue) {
+          const isOwnCurrentItemIssue =
+            linkedExistingIssue.source_run_id === runId &&
+            linkedExistingIssue.source_item_id === itemId;
           const issDoc = doc(
             db,
             'artifacts',
@@ -2258,6 +2450,14 @@ export default function App() {
             )
           );
           batch.update(issDoc, {
+            ...(isOwnCurrentItemIssue
+              ? {
+                  title: computedTitle,
+                  description: computedDescription,
+                  flagged_for_next_opening:
+                    targetRun.type === 'closing' ? true : isFlaggedNextOpening,
+                }
+              : {}),
             linked_run_ids: nextLinkedRuns,
             workaround: computedWorkaround || linkedExistingIssue.workaround || '',
             owner_name: computedOwner || linkedExistingIssue.owner_name || '',
@@ -2278,6 +2478,7 @@ export default function App() {
             });
           } else {
             const deterministicId = `iss_${runId}_${itemId}`;
+            nextResp.linked_issue_id = deterministicId;
             const issDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'issues', deterministicId);
             batch.set(issDoc, {
               store_id: targetRun.store_id,
@@ -2301,17 +2502,25 @@ export default function App() {
               resolved_by: null,
               resolved_at: null,
               resolution_note: '',
+              created_by: user.uid,
               created_by_name: actorName,
               created_at: now,
               reopen_history: [],
               updates: [],
             });
           }
-        } else if (!shouldHaveIssue && existingIssue && existingIssue.status === 'open' && existingIssue.source_run_id === runId) {
+        } else if (
+          !shouldHaveIssue &&
+          existingIssue &&
+          existingIssue.status === 'open' &&
+          existingIssue.source_run_id === runId &&
+          (isLocalMode || myStoreRole === 'owner' || myStoreRole === 'manager')
+        ) {
           const issDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'issues', existingIssue.id);
           batch.delete(issDoc);
         }
 
+        batch.set(respDoc, nextResp);
         await batch.commit();
       }
     } catch (err) {
@@ -2324,18 +2533,19 @@ export default function App() {
   };
 
   // Store-level Issue Handoff Actions (Acknowledge is separate from Status; Resolve records resolution note; Reopen preserves history)
-  const handleAcknowledgeIssue = async (issueId) => {
+  const handleAcknowledgeIssue = async (issueId: string) => {
     if (!user || !issueId) return;
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const sid = target.store_id;
     if (!sid) return;
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'Alex Rivera (Opener)';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const updates = {
       // Keep status 'open' or 'in_progress' — acknowledging NEVER resolves or unblocks the issue
       status: target.status === 'open' ? 'in_progress' : target.status,
       acknowledged_by: actorName,
+      acknowledged_by_uid: user.uid,
       acknowledged_at: now,
       updates: [
         ...(target.updates || []),
@@ -2361,10 +2571,25 @@ export default function App() {
     }
   };
 
-  const handleAssignIssue = async (issueId, assigneeName, workaroundText) => {
+  const handleAssignIssue = async (
+    issueId: string,
+    assigneeName: string,
+    workaroundText?: string
+  ) => {
     if (!user || !issueId) return;
+    const isAuthorizedManager = isLocalMode
+      ? activeOpsRole === 'manager'
+      : myStoreRole === 'owner' || myStoreRole === 'manager';
+    if (!isAuthorizedManager) {
+      showToast('Only a manager or owner can assign issue owners.', { type: 'error' });
+      return;
+    }
+    const target = issues.find((i) => i.id === issueId);
+    if (!target) return;
+    const sid = target.store_id;
+    if (!sid) return;
     const cleanName = (assigneeName || '').trim();
-    const patch = {
+    const patch: Record<string, any> = {
       owner_name: cleanName,
       assignee_name: cleanName,
     };
@@ -2386,14 +2611,14 @@ export default function App() {
     }
   };
 
-  const handleAddIssueUpdate = async (issueId, noteText) => {
+  const handleAddIssueUpdate = async (issueId: string, noteText: string) => {
     if (!user || !issueId || !noteText.trim()) return;
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const sid = target.store_id;
     if (!sid) return;
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'Alex Rivera (Opener)';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const nextUpdates = [
       ...(target.updates || []),
       {
@@ -2421,27 +2646,37 @@ export default function App() {
     }
   };
 
-  const handleResolveIssue = async (issueId, resolutionNote = '') => {
+  const handleResolveIssue = async (issueId: string, resolutionNote = '') => {
     if (!user || !issueId) return;
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const sid = target.store_id;
     if (!sid) return;
-    const now = new Date().toISOString();
-    const actorName = user.displayName || target.owner_name || 'Alex Rivera';
+    const canResolveThisIssue = effectiveOpsRole === 'manager';
+    if (!canResolveThisIssue) {
+      showToast('Only a manager or owner can resolve this issue.', {
+        type: 'error',
+      });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const cleanNote = resolutionNote.trim() || 'Issue verified fixed.';
     const updates = {
       status: 'resolved',
-      resolved_by: actorName,
-      resolved_at: now,
+      resolved_by: isLocalMode ? actorName : user.uid,
+      resolved_by_name: actorName,
+      resolved_at: nowMs,
+      resolved_note: cleanNote,
       resolution_note: cleanNote,
       updates: [
         ...(target.updates || []),
         {
-          id: `upd-res-${Date.now()}`,
+          id: `upd-res-${nowMs}`,
           author_name: actorName,
           text: `Resolved: ${cleanNote}`,
-          created_at: now,
+          created_at: nowIso,
         },
       ],
     };
@@ -2459,32 +2694,43 @@ export default function App() {
     }
   };
 
-  const handleReopenIssue = async (issueId, reason = '') => {
+  const handleReopenIssue = async (issueId: string, reason = '') => {
     if (!user || !issueId || !reason.trim()) return;
     const target = issues.find((i) => i.id === issueId);
     if (!target) return;
     const sid = target.store_id;
     if (!sid) return;
+    const canReopenThisIssue = effectiveOpsRole === 'manager';
+    if (!canReopenThisIssue) {
+      showToast('Only a manager or owner can reopen this issue.', {
+        type: 'error',
+      });
+      return;
+    }
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'Manager';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
+    const cleanReason = reason.trim();
     const reopenEntry = {
       reopened_at: now,
       reopened_by: actorName,
-      reason: reason.trim(),
+      reopened_by_uid: user.uid,
+      reason: cleanReason,
       previous_resolved_at: target.resolved_at,
-      previous_resolution_note: target.resolution_note,
+      previous_resolution_note: target.resolution_note || target.resolved_note,
     };
     const updates = {
       status: 'open',
       resolved_by: null,
+      resolved_by_name: null,
       resolved_at: null,
+      reopened_reason: cleanReason,
       reopen_history: [...(target.reopen_history || []), reopenEntry],
       updates: [
         ...(target.updates || []),
         {
           id: `upd-reopen-${Date.now()}`,
           author_name: actorName,
-          text: `Reopened issue: ${reason.trim()}`,
+          text: `Reopened issue: ${cleanReason}`,
           created_at: now,
         },
       ],
@@ -2511,10 +2757,18 @@ export default function App() {
     ownerName,
     blocking,
     flaggedForOpening,
+  }: {
+    storeId: string;
+    title: string;
+    details?: string;
+    workaround?: string;
+    ownerName?: string;
+    blocking?: boolean;
+    flaggedForOpening?: boolean;
   }) => {
     if (!user || !storeId || !title.trim()) return;
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'You';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const newIssue = {
       store_id: storeId,
       source_run_id: null,
@@ -2532,8 +2786,11 @@ export default function App() {
       acknowledged_by: null,
       acknowledged_at: null,
       resolved_by: null,
+      resolved_by_name: null,
       resolved_at: null,
+      resolved_note: '',
       resolution_note: '',
+      created_by: user.uid,
       created_by_name: actorName,
       created_at: now,
       reopen_history: [],
@@ -2553,7 +2810,7 @@ export default function App() {
     }
   };
 
-  const handleSubmitChecklistRun = async (runId) => {
+  const handleSubmitChecklistRun = async (runId: string) => {
     if (!user || !runId) return;
     const targetRun = runs.find((r) => r.id === runId);
     if (!targetRun) return;
@@ -2582,10 +2839,11 @@ export default function App() {
       }));
 
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'You';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const updates = {
       status: 'submitted',
       submitted_at: now,
+      submitted_by: user.uid,
       submitted_by_name: actorName,
       outcome: {
         code: evaluation.outcomeCode,
@@ -2613,7 +2871,7 @@ export default function App() {
     }
   };
 
-  const handleReopenChecklistRun = async (runId, reason) => {
+  const handleReopenChecklistRun = async (runId: string, reason: string) => {
     if (!user || !runId || !reason.trim()) return;
     const isAuthorizedReopener = isLocalMode
       ? activeOpsRole === 'manager'
@@ -2626,7 +2884,7 @@ export default function App() {
     if (!targetRun || targetRun.status !== 'submitted') return;
 
     const now = new Date().toISOString();
-    const actorName = user.displayName || 'Manager';
+    const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const historyEntry = {
       reopened_at: now,
       reopened_by_name: actorName,
@@ -2723,6 +2981,51 @@ export default function App() {
     return m?.role || null;
   }, [storeMemberships, selectedStoreId, isLocalMode]);
 
+  const effectiveOpsRole: 'manager' | 'team_member' = useMemo(() => {
+    if (isLocalMode) return activeOpsRole;
+    return myStoreRole === 'owner' || myStoreRole === 'manager' ? 'manager' : 'team_member';
+  }, [isLocalMode, activeOpsRole, myStoreRole]);
+
+  const myRoleLabel = useMemo(() => {
+    if (isLocalMode) return activeOpsRole === 'manager' ? 'Manager' : 'Team member';
+    if (myStoreRole === 'owner') return 'Owner';
+    if (myStoreRole === 'manager') return 'Manager';
+    return 'Team member';
+  }, [isLocalMode, activeOpsRole, myStoreRole]);
+
+  const currentUserDisplayName = useMemo(
+    () => (user ? derivePersonName({ displayName: user.displayName, email: user.email }) : ''),
+    [user?.displayName, user?.email]
+  );
+
+  const memberLookup = useMemo(() => {
+    const map: Record<string, { display_name?: string; email?: string; role?: string }> = {};
+    Object.values(storeDirectory).forEach((membersList) => {
+      (membersList || []).forEach((m: any) => {
+        if (m?.uid) {
+          map[m.uid] = {
+            display_name: m.display_name,
+            email: m.email,
+            role: m.role,
+          };
+        }
+      });
+    });
+    if (user?.uid) {
+      map[user.uid] = {
+        ...(map[user.uid] || {}),
+        display_name: currentUserDisplayName,
+        email: user.email || map[user.uid]?.email,
+      };
+    }
+    return map;
+  }, [storeDirectory, user?.uid, user?.email, currentUserDisplayName]);
+
+  const activeStoreMembers = useMemo(
+    () => (activeStore?.id ? storeDirectory[activeStore.id] || [] : []),
+    [storeDirectory, activeStore?.id]
+  );
+
   // ==========================================================================
   // 5. RENDER
   // ==========================================================================
@@ -2788,18 +3091,13 @@ export default function App() {
               </button>
             )}
           </div>
-          {user && (
+          {user && !user.isAnonymous && (
             <div className="flex items-center justify-between gap-2 mt-1.5">
-              {!user.isAnonymous && (
-                <span
-                  className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[150px] truncate"
-                  title={user.email || user.uid}
-                >
-                  {user.email || user.uid}
-                </span>
-              )}
-              <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#E6E2D8]/80 text-[#5C5954] whitespace-nowrap shrink-0 ml-auto">
-                Phase 1
+              <span
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[200px] truncate"
+                title={user.email || currentUserDisplayName}
+              >
+                {currentUserDisplayName}
               </span>
             </div>
           )}
@@ -3126,7 +3424,7 @@ export default function App() {
                   onSelectStore={setSelectedStoreId}
                   runs={runs}
                   issues={issues}
-                  activeRole={activeOpsRole}
+                  activeRole={effectiveOpsRole}
                   onChangeRole={setActiveOpsRole}
                   onStartRun={(type) => setStartRunModalType(type)}
                   onOpenRun={(runId) => {
@@ -3136,8 +3434,13 @@ export default function App() {
                   onLoadStoreDemo={handleLoadStoreDemo}
                   onCreateStore={handleCreateStore}
                   isDemo={isLocalMode}
-                  myRoleLabel={activeOpsRole === 'manager' ? 'Manager' : 'Team member'}
+                  myRoleLabel={myRoleLabel}
                   canInvite={!isLocalMode && (myStoreRole === 'owner' || myStoreRole === 'manager')}
+                  canCreateStore={isLocalMode || myStoreRole === 'owner' || stores.length === 0}
+                  currentUserUid={user ? user.uid : ''}
+                  currentUserName={currentUserDisplayName}
+                  storeMembers={activeStoreMembers}
+                  memberLookup={memberLookup}
                   onCreateInvite={handleCreateInvite}
                   invitePanelCode={invitePanelCode}
                   onClearInvitePanel={() => setInvitePanelCode(null)}
@@ -3156,15 +3459,12 @@ export default function App() {
                   run={activeRun}
                   allStoreRuns={runs.filter((r) => r.store_id === activeRun.store_id)}
                   storeIssues={issues.filter((i) => i.store_id === activeRun.store_id)}
-                  activeRole={
-                    isLocalMode
-                      ? activeOpsRole
-                      : myStoreRole === 'owner' || myStoreRole === 'manager'
-                        ? 'manager'
-                        : 'team_member'
-                  }
+                  activeRole={effectiveOpsRole}
                   onChangeRole={setActiveOpsRole}
                   isDemo={isLocalMode}
+                  currentUserUid={user ? user.uid : ''}
+                  currentUserName={currentUserDisplayName}
+                  memberLookup={memberLookup}
                   onBack={() => {
                     setActiveRunId(null);
                     setActiveDestination('store-ops');
@@ -3309,6 +3609,8 @@ export default function App() {
               <ShareListModal
                 list={shareList}
                 currentUserUid={user ? user.uid : ''}
+                currentUserName={currentUserDisplayName}
+                memberLookup={memberLookup}
                 isLocalMode={isLocalMode}
                 onClose={() => setShareModalListId(null)}
                 onAddMember={(uid) => handleAddShareMember(shareModalListId, uid)}
@@ -3325,6 +3627,8 @@ export default function App() {
           task={selectedTask}
           list={listMap[selectedTask.list_id]}
           userUid={user ? user.uid : ''}
+          currentUserName={currentUserDisplayName}
+          memberLookup={memberLookup}
           onClose={() => setSelectedTaskId(null)}
           onUpdate={(updates) => handleUpdateTask(selectedTask.id, updates)}
           onToggleComplete={() => handleToggleTaskStatus(selectedTask)}
@@ -3631,6 +3935,11 @@ function StoreOpsHomeView({
   isDemo,
   myRoleLabel,
   canInvite,
+  canCreateStore = true,
+  currentUserUid = '',
+  currentUserName = '',
+  storeMembers = [],
+  memberLookup = {},
   onCreateInvite,
   invitePanelCode,
   onClearInvitePanel,
@@ -3641,7 +3950,7 @@ function StoreOpsHomeView({
   onResolveIssue,
   onReopenIssue,
   onCreateManualIssue,
-}) {
+}: any) {
   const [showAddStore, setShowAddStore] = useState(false);
   const [newStoreName, setNewStoreName] = useState('');
   const [newStoreCode, setNewStoreCode] = useState('');
@@ -3712,9 +4021,6 @@ function StoreOpsHomeView({
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">
               Store Operations
             </h1>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3B6E9C]/12 text-[#3B6E9C]">
-              Phase 1
-            </span>
           </div>
           <p className="text-sm text-[#5C5954] mt-1">
             Structured opening check-ins, closing wrap-ups, and shift readiness.
@@ -3760,29 +4066,46 @@ function StoreOpsHomeView({
 
       {/* Invite teammate (production, owner/manager only) */}
       {canInvite && (
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-[#1C1B1A]">Team</p>
-            <p className="text-xs text-[#7A766F]">Generate a one-time invite code. It expires in 7 days.</p>
-          </div>
-          <div className="flex items-center gap-2">
-            {invitePanelCode && (
-              <code
-                className="text-xs font-mono bg-[#F3F1EC] border border-[#E6E2D8] rounded-lg px-2.5 py-1.5 text-[#1C1B1A] break-all max-w-[220px]"
-                title="One-time invite code"
+        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-[#1C1B1A]">Team</p>
+              <p className="text-xs text-[#7A766F]">Generate a one-time invite code. It expires in 7 days.</p>
+            </div>
+            <div className="flex items-center gap-2">
+              {invitePanelCode && (
+                <code
+                  className="text-xs font-mono bg-[#F3F1EC] border border-[#E6E2D8] rounded-lg px-2.5 py-1.5 text-[#1C1B1A] break-all max-w-[220px]"
+                  title="One-time invite code"
+                >
+                  {invitePanelCode}
+                </code>
+              )}
+              <button
+                type="button"
+                onClick={() => (invitePanelCode ? onClearInvitePanel() : onCreateInvite('team'))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3B6E9C] hover:bg-[#33628d] text-white text-xs font-medium transition-colors"
               >
-                {invitePanelCode}
-              </code>
-            )}
-            <button
-              type="button"
-              onClick={() => (invitePanelCode ? onClearInvitePanel() : onCreateInvite('team'))}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3B6E9C] hover:bg-[#33628d] text-white text-xs font-medium transition-colors"
-            >
-              <Users className="w-3.5 h-3.5" />
-              {invitePanelCode ? 'Hide code' : 'Invite teammate'}
-            </button>
+                <Users className="w-3.5 h-3.5" />
+                {invitePanelCode ? 'Hide code' : 'Invite teammate'}
+              </button>
+            </div>
           </div>
+          {storeMembers.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#F0EDE6]">
+              {storeMembers.map((m: any) => (
+                <span
+                  key={m.uid}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#E6E2D8] text-[#1C1B1A]"
+                >
+                  <span>{formatMemberLabel(m.uid, memberLookup, currentUserUid, currentUserName)}</span>
+                  <span className="text-[10px] text-[#7A766F] capitalize">
+                    {m.role === 'team' ? 'Team member' : m.role}
+                  </span>
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -3882,14 +4205,16 @@ function StoreOpsHomeView({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowAddStore((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] self-start sm:self-auto"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add location
-            </button>
+            {canCreateStore && (
+              <button
+                type="button"
+                onClick={() => setShowAddStore((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] self-start sm:self-auto"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add location
+              </button>
+            )}
           </div>
 
           {/* Primary Action Cards: Today's Opening & Closing */}
@@ -4082,6 +4407,10 @@ function StoreOpsHomeView({
                     key={issue.id}
                     issue={issue}
                     allRuns={storeRuns}
+                    activeRole={activeRole}
+                    currentUserUid={currentUserUid}
+                    currentUserName={currentUserName}
+                    memberLookup={memberLookup}
                     onOpenRun={onOpenRun}
                     onAcknowledge={() => onAcknowledgeIssue(issue.id)}
                     onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
@@ -4115,6 +4444,10 @@ function StoreOpsHomeView({
                         key={issue.id}
                         issue={issue}
                         allRuns={storeRuns}
+                        activeRole={activeRole}
+                        currentUserUid={currentUserUid}
+                        currentUserName={currentUserName}
+                        memberLookup={memberLookup}
                         onOpenRun={onOpenRun}
                         onAcknowledge={() => onAcknowledgeIssue(issue.id)}
                         onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
@@ -4165,7 +4498,13 @@ function StoreOpsHomeView({
                         </div>
                         <p className="text-xs text-[#5C5954]">
                           {formatOperationalDateDisplay(run.operational_date)} · Started by{' '}
-                          {run.started_by_name}
+                          {run.started_by_name ||
+                            formatMemberLabel(
+                              run.started_by,
+                              memberLookup,
+                              currentUserUid,
+                              currentUserName
+                            )}
                         </p>
                       </div>
 
@@ -4366,13 +4705,17 @@ function OutcomeBadge({ label, tone }) {
 function StoreIssueCard({
   issue,
   allRuns = [],
+  activeRole = 'manager',
+  currentUserUid = '',
+  currentUserName = '',
+  memberLookup = {},
   onOpenRun,
   onAcknowledge,
   onAssign,
   onAddUpdate,
   onResolve,
   onReopen,
-}) {
+}: any) {
   const [showUpdateInput, setShowUpdateInput] = useState(false);
   const [updateText, setUpdateText] = useState('');
   const [showAssignInput, setShowAssignInput] = useState(false);
@@ -4388,7 +4731,30 @@ function StoreIssueCard({
 
   const isResolved = issue.status === 'resolved';
   const isAcknowledged = Boolean(issue.acknowledged_by);
-  const ownerDisplay = issue.owner_name || issue.assignee_name || '';
+  const isManagerRole = activeRole === 'manager' || activeRole === 'owner';
+  const canAssign = isManagerRole;
+  const canResolve = isManagerRole;
+  const canReopen = isManagerRole;
+  const rawOwner = issue.owner_name || issue.assignee_name || '';
+  const ownerDisplay = rawOwner
+    ? memberLookup[rawOwner]
+      ? formatMemberLabel(rawOwner, memberLookup, currentUserUid, currentUserName)
+      : rawOwner
+    : '';
+  const resolvedByDisplay =
+    issue.resolved_by_name ||
+    (issue.resolved_by
+      ? memberLookup[issue.resolved_by]
+        ? formatMemberLabel(issue.resolved_by, memberLookup, currentUserUid, currentUserName)
+        : issue.resolved_by
+      : '');
+  const createdByDisplay =
+    issue.created_by_name ||
+    formatMemberLabel(issue.created_by, memberLookup, currentUserUid, currentUserName);
+  const acknowledgedByDisplay =
+    issue.acknowledged_by && memberLookup[issue.acknowledged_by]
+      ? formatMemberLabel(issue.acknowledged_by, memberLookup, currentUserUid, currentUserName)
+      : issue.acknowledged_by;
 
   const linkedRuns = useMemo(() => {
     const ids = new Set([issue.source_run_id, ...(issue.linked_run_ids || [])].filter(Boolean));
@@ -4437,7 +4803,7 @@ function StoreIssueCard({
               (isAcknowledged ? (
                 <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#3B6E9C]/10 text-[#3B6E9C]">
                   <CheckCheck className="w-3 h-3" />
-                  Seen by {issue.acknowledged_by}
+                  Seen by {acknowledgedByDisplay}
                 </span>
               ) : (
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-amber-100/80 text-amber-950">
@@ -4468,15 +4834,21 @@ function StoreIssueCard({
             </span>
           </div>
 
-          {isResolved && issue.resolution_note && (
+          {isResolved && (issue.resolution_note || issue.resolved_note) && (
             <div className="bg-emerald-50/80 border border-emerald-200 rounded-xl px-3 py-2 text-xs text-emerald-950">
-              <strong>Resolution ({issue.resolved_by}):</strong> {issue.resolution_note}
+              <strong>Resolution ({resolvedByDisplay}):</strong> {issue.resolution_note || issue.resolved_note}
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7A766F] pt-0.5">
             <span>
-              Reported in <strong>{issue.source_run_label}</strong> by {issue.created_by_name}
+              {issue.source_run_label ? (
+                <>
+                  Reported in <strong>{issue.source_run_label}</strong> by {createdByDisplay}
+                </>
+              ) : (
+                <>Reported by {createdByDisplay}</>
+              )}
             </span>
             {linkedRuns.length > 0 && onOpenRun && (
               <div className="inline-flex flex-wrap items-center gap-1">
@@ -4510,17 +4882,19 @@ function StoreIssueCard({
           )}
           {!isResolved && (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  setAssigneeDraft(ownerDisplay);
-                  setWorkaroundDraft(issue.workaround || '');
-                  setShowAssignInput((v) => !v);
-                }}
-                className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
-              >
-                {ownerDisplay ? 'Edit owner / workaround' : 'Assign owner'}
-              </button>
+              {canAssign && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssigneeDraft(ownerDisplay);
+                    setWorkaroundDraft(issue.workaround || '');
+                    setShowAssignInput((v) => !v);
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+                >
+                  {ownerDisplay ? 'Edit owner / workaround' : 'Assign owner'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setShowUpdateInput((v) => !v)}
@@ -4528,16 +4902,18 @@ function StoreIssueCard({
               >
                 Add update
               </button>
-              <button
-                type="button"
-                onClick={() => setShowResolveInput((v) => !v)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#4D7C6F] hover:bg-[#3f675c] text-white text-xs font-semibold transition-colors"
-              >
-                Resolve
-              </button>
+              {canResolve && (
+                <button
+                  type="button"
+                  onClick={() => setShowResolveInput((v) => !v)}
+                  className="px-2.5 py-1.5 rounded-xl bg-[#4D7C6F] hover:bg-[#3f675c] text-white text-xs font-semibold transition-colors"
+                >
+                  Resolve
+                </button>
+              )}
             </>
           )}
-          {isResolved && onReopen && (
+          {isResolved && canReopen && onReopen && (
             <button
               type="button"
               onClick={() => setShowReopenInput((v) => !v)}
@@ -4959,6 +5335,9 @@ function ChecklistRunDetailView({
   activeRole,
   onChangeRole,
   isDemo,
+  currentUserUid = '',
+  currentUserName = '',
+  memberLookup = {},
   onBack,
   onOpenRun,
   onUpdateResponse,
@@ -4969,7 +5348,7 @@ function ChecklistRunDetailView({
   onReopenIssue,
   onSubmitRun,
   onReopenRun,
-}) {
+}: any) {
   const [waivingItemId, setWaivingItemId] = useState(null);
   const [waiverReason, setWaiverReason] = useState('');
   const [showReopenBox, setShowReopenBox] = useState(false);
@@ -4986,13 +5365,14 @@ function ChecklistRunDetailView({
   );
   const sections = run.template_snapshot?.sections || [];
 
-  const handleApplyWaiver = (itemId) => {
+  const handleApplyWaiver = (itemId: string) => {
     if (activeRole !== 'manager' || !waiverReason.trim()) return;
     onUpdateResponse(itemId, {
       waived: true,
       waiver_reason: waiverReason.trim(),
-      waiver_actor: 'Manager (Current Session)',
-      waiver_at: new Date().toISOString(),
+      waiver_actor: isDemo ? 'Manager (Current Session)' : currentUserUid,
+      waiver_actor_name: currentUserName || 'Manager',
+      waiver_at: Date.now(),
     });
     setWaivingItemId(null);
     setWaiverReason('');
@@ -5056,7 +5436,15 @@ function ChecklistRunDetailView({
               {run.template_snapshot?.title || 'Checklist Run'}
             </h1>
             <p className="text-xs text-[#7A766F] mt-1">
-              Started by {run.started_by_name} · Timezone: {run.store_timezone}
+              Started by{' '}
+              {run.started_by_name ||
+                formatMemberLabel(
+                  run.started_by,
+                  memberLookup,
+                  currentUserUid,
+                  currentUserName
+                )}{' '}
+              · Timezone: {run.store_timezone}
             </p>
           </div>
 
@@ -5180,7 +5568,17 @@ function ChecklistRunDetailView({
                           >
                             Current status:{' '}
                             {isNowResolved
-                              ? `Resolved by ${liveIssue.resolved_by}`
+                              ? `Resolved by ${
+                                  liveIssue.resolved_by_name ||
+                                  (liveIssue.resolved_by && memberLookup[liveIssue.resolved_by]
+                                    ? formatMemberLabel(
+                                        liveIssue.resolved_by,
+                                        memberLookup,
+                                        currentUserUid,
+                                        currentUserName
+                                      )
+                                    : liveIssue.resolved_by)
+                                }`
                               : liveIssue?.status === 'in_progress'
                               ? 'In progress'
                               : 'Open'}
@@ -5226,6 +5624,10 @@ function ChecklistRunDetailView({
                 key={issue.id}
                 issue={issue}
                 allRuns={allStoreRuns}
+                activeRole={activeRole}
+                currentUserUid={currentUserUid}
+                currentUserName={currentUserName}
+                memberLookup={memberLookup}
                 onOpenRun={onOpenRun}
                 onAcknowledge={() => onAcknowledgeIssue(issue.id)}
                 onAssign={(name, workaround) => onAssignIssue(issue.id, name, workaround)}
@@ -5535,7 +5937,17 @@ function ChecklistRunDetailView({
                                   }`}
                                 >
                                   {linked.status === 'resolved'
-                                    ? `Resolved by ${linked.resolved_by}`
+                                    ? `Resolved by ${
+                                        linked.resolved_by_name ||
+                                        (linked.resolved_by && memberLookup[linked.resolved_by]
+                                          ? formatMemberLabel(
+                                              linked.resolved_by,
+                                              memberLookup,
+                                              currentUserUid,
+                                              currentUserName
+                                            )
+                                          : linked.resolved_by)
+                                      }`
                                     : `Current status: ${
                                         linked.status === 'in_progress' ? 'In progress' : 'Open'
                                       }`}
@@ -5706,9 +6118,17 @@ function ChecklistRunDetailView({
                     )}
 
                     {/* Attribution line */}
-                    {resp.answered && resp.updated_by_name && (
+                    {(resp.answered || isWaived) && (resp.updated_by_name || resp.updated_by) && (
                       <p className="text-[11px] text-[#9A958C]">
-                        Answered by {resp.updated_by_name}
+                        Answered by{' '}
+                        {resp.updated_by_name && !memberLookup[resp.updated_by_name]
+                          ? resp.updated_by_name
+                          : formatMemberLabel(
+                              resp.updated_by || resp.updated_by_name,
+                              memberLookup,
+                              currentUserUid,
+                              currentUserName
+                            )}
                       </p>
                     )}
                   </div>
@@ -5743,7 +6163,15 @@ function ChecklistRunDetailView({
                     (sec.items || []).forEach((it) => {
                       const r = run.responses?.[it.id];
                       if (r?.flagged_for_next_opening) {
-                        flaggedItems.push(r.issue_note?.trim() || it.title);
+                        const linked = r.linked_issue_id
+                          ? storeIssues.find((iss) => iss.id === r.linked_issue_id)
+                          : null;
+                        flaggedItems.push(
+                          linked?.title ||
+                            r.issue_title?.trim() ||
+                            r.issue_note?.trim() ||
+                            it.title
+                        );
                       }
                     });
                   });
@@ -5804,7 +6232,15 @@ function ChecklistRunDetailView({
                   Submitted as “{run.outcome?.label || evaluation.outcomeLabel}”
                 </p>
                 <p className="text-xs text-[#7A766F]">
-                  Submitted by {run.submitted_by_name} · Responses are locked.
+                  Submitted by{' '}
+                  {run.submitted_by_name ||
+                    formatMemberLabel(
+                      run.submitted_by,
+                      memberLookup,
+                      currentUserUid,
+                      currentUserName
+                    )}{' '}
+                  · Responses are locked.
                 </p>
               </div>
 
@@ -6029,11 +6465,13 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
 function ShareListModal({
   list,
   currentUserUid,
+  currentUserName = '',
+  memberLookup = {},
   isLocalMode,
   onClose,
   onAddMember,
   onRemoveMember,
-}) {
+}: any) {
   const [uidDraft, setUidDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -6124,10 +6562,9 @@ function ShareListModal({
                 >
                   <div className="min-w-0">
                     <span className="text-xs font-semibold text-[#1C1B1A]">
-                      {uid === currentUserUid ? 'You' : shortUid(uid)}
-                    </span>
-                    <span className="text-[10px] text-[#9A958C] ml-2 font-mono break-all">
-                      {uid}
+                      {uid === currentUserUid
+                        ? 'You'
+                        : formatMemberLabel(uid, memberLookup, currentUserUid, currentUserName)}
                     </span>
                   </div>
                   {uid === currentUserUid ? (
@@ -6339,7 +6776,17 @@ const toLocalInputValue = (iso) => {
   const p = (n) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())}T${p(dt.getHours())}:${p(dt.getMinutes())}`;
 };
-function TaskDetailDrawer({ task, list, userUid, onClose, onUpdate, onToggleComplete, onDelete }) {
+function TaskDetailDrawer({
+  task,
+  list,
+  userUid,
+  userName = '',
+  memberLookup = {},
+  onClose,
+  onUpdate,
+  onToggleComplete,
+  onDelete,
+}: any) {
   const [title, setTitle] = useState(task.title);
   const [notes, setNotes] = useState(task.notes || '');
   const [remindDraft, setRemindDraft] = useState(toLocalInputValue(task.remind_at));
@@ -6581,9 +7028,11 @@ function TaskDetailDrawer({ task, list, userUid, onClose, onUpdate, onToggleComp
                   className="px-2 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none max-w-[60%] truncate"
                 >
                   <option value="">Unassigned</option>
-                  {(list.members || []).map((uid) => (
+                  {(list.members || []).map((uid: string) => (
                     <option key={uid} value={uid}>
-                      {uid === userUid ? 'You' : `Collaborator ${shortUid(uid)}`}
+                      {uid === userUid
+                        ? 'You'
+                        : formatMemberLabel(uid, memberLookup, userUid, userName)}
                     </option>
                   ))}
                 </select>

@@ -61,7 +61,15 @@ describe('two-account store collaboration', () => {
     // Owner creates the store with their own owner seat (atomic batch).
     const storeId = 's-e2e';
     await assertSucceeds(
-      createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE })
+      createStoreWithOwner({
+        db: owner.db,
+        appId: APP,
+        uid: ownerUid,
+        storeId,
+        payload: STORE,
+        displayName: 'Olivia Owner',
+        email: owner.email,
+      })
     );
 
     // Owner mints an invite; the token is the unguessable doc ID.
@@ -70,16 +78,34 @@ describe('two-account store collaboration', () => {
     // Member redeems: membership + mirror + invite accepted in one batch.
     const inviteSnap = await assertSucceeds(getDoc(doc(member.db, 'artifacts', APP, 'storeInvites', token)));
     await assertSucceeds(
-      redeemInvite({ db: member.db, appId: APP, uid: memberUid, token, inviteData: inviteSnap.data() })
+      redeemInvite({
+        db: member.db,
+        appId: APP,
+        uid: memberUid,
+        token,
+        inviteData: inviteSnap.data(),
+        displayName: 'Maya Member',
+        email: member.email,
+      })
     );
 
-    // Member sees the store via the read mirror (list query on uid).
+    // Member sees the store via the read mirror (list query on uid), with display_name stored.
     console.log('STEP mirrorQuery');
     const mirrorSnap = await assertSucceeds(
       getDocs(query(collection(member.db, 'artifacts', APP, 'storeMembers'), where('uid', '==', memberUid)))
     );
     expect(mirrorSnap.docs.map((d) => d.id)).toContain(mirrorId(storeId, memberUid));
     expect(mirrorSnap.docs[0].data().role).toBe('team');
+    expect(mirrorSnap.docs[0].data().display_name).toBe('Maya Member');
+
+    const memberDocSnap = await assertSucceeds(
+      getDoc(doc(member.db, 'artifacts', APP, 'stores', storeId, 'members', memberUid))
+    );
+    expect(memberDocSnap.data().display_name).toBe('Maya Member');
+    const ownerDocSnap = await assertSucceeds(
+      getDoc(doc(member.db, 'artifacts', APP, 'stores', storeId, 'members', ownerUid))
+    );
+    expect(ownerDocSnap.data().display_name).toBe('Olivia Owner');
 
     // Member can read the store doc and start a run.
     const storeSnap = await assertSucceeds(getDoc(doc(member.db, 'artifacts', APP, 'stores', storeId)));
