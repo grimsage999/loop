@@ -425,6 +425,7 @@ describe('reopened runs keep their history (B0 bypass fix)', () => {
       await assertFails(updateDoc(runRef(uid), { reopened_by_name: 'Someone Else' }));
       await assertFails(updateDoc(runRef(uid), { reopened_at: 1 }));
       await assertFails(updateDoc(runRef(uid), { started_by_name: 'Someone Else' }));
+      await assertFails(updateDoc(runRef(uid), { started_at: '2020-01-01T00:00:00.000Z' }));
     }
   });
 
@@ -653,6 +654,16 @@ describe('store templates (B1/B2)', () => {
     await assertSucceeds(createTpl('owner-1', 'stores/s1/templates/custom-c', tpl({ kind: 'custom', version: 3 })));
     await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/custom-c/versions/1')), tpl({ kind: 'custom', version: 1, sections: [] })));
     await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/custom-c/versions/2')), tpl({ kind: 'custom', version: 2 })));
+  });
+
+  it('a legacy template without its version doc cannot get a forged current snapshot', async () => {
+    await seedStore({ storeId: 's1' });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), P('stores/s1/templates/closing')), tpl({ version: 2 }));
+    });
+    await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/2')),
+      tpl({ version: 2, sections: [{ id: 'x', title: 'Forged', items: [] }] })));
+    await assertSucceeds(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/2')), tpl({ version: 2 })));
   });
 
   it('first save of an unsaved starter writes starter v1 + v2 in one batch', async () => {
