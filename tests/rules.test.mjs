@@ -255,7 +255,8 @@ describe('submitted runs are immutable at the database level', () => {
     }
     // Owner reopens via the run-level path, then edits succeed.
     await assertSucceeds(updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), {
-      status: 'in_progress', reopen_reason: 'correcting an entry',
+      status: 'in_progress',
+      reopen_history: [{ reason: 'correcting an entry', previous_outcome: { code: 'ready' } }],
     }));
     await assertSucceeds(
       updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1/responses/item1')), { value: 'corrected' })
@@ -324,7 +325,7 @@ describe('submitted runs are fully immutable (B0)', () => {
     }));
     await assertSucceeds(updateDoc(doc(authed('m1'), P('stores/s1/runs/r1')), {
       status: 'in_progress',
-      reopen_history: [{ reopened_by_name: 'Manager', reason: 'wrong count' }],
+      reopen_history: [{ reopened_by_name: 'Manager', reason: 'wrong count', previous_outcome: { code: 'ready' } }],
     }));
     await assertSucceeds(
       updateDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { value: 'no' })
@@ -344,6 +345,152 @@ describe('submitted runs are fully immutable (B0)', () => {
     }));
     await assertFails(deleteDoc(doc(authed('t1'), P('stores/s1/runs/r2'))));
     await assertSucceeds(deleteDoc(doc(authed('owner-1'), P('stores/s1/runs/r2'))));
+  });
+});
+
+describe('reopened runs keep their history (B0 bypass fix)', () => {
+  const NOT_READY = { code: 'not_ready', label: 'Not ready' };
+  async function seed() {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    const run = doc(authed('t1'), P('stores/s1/runs/r1'));
+    await assertSucceeds(setDoc(run, {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+      template_id: 'closing', template_version: 1,
+      template_snapshot: { title: 'Store Closing', version: 1, sections: [] },
+    }));
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 'yes' }));
+    await assertSucceeds(updateDoc(run, {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1',
+      submitted_by_name: 'Team One', outcome: NOT_READY,
+    }));
+  }
+  const runRef = (uid) => doc(authed(uid), P('stores/s1/runs/r1'));
+  const entry = (extra = {}) => ({ reason: 'fix count', reopened_by_name: 'Boss', previous_outcome: NOT_READY, ...extra });
+  async function reopen(uid = 'owner-1') {
+    await assertSucceeds(updateDoc(runRef(uid), { status: 'in_progress', reopen_history: [entry()] }));
+  }
+
+  it('probe 1: reopen without a history entry is denied', async () => {
+    await seed();
+    for (const uid of ['owner-1', 'm1']) {
+      await assertFails(updateDoc(runRef(uid), { status: 'in_progress', reopen_reason: 'no trace' }));
+      await assertFails(updateDoc(runRef(uid), { status: 'in_progress', reopen_history: [] }));
+    }
+  });
+
+  it('reopen must record the real previous outcome and append exactly one entry', async () => {
+    await seed();
+    await assertFails(updateDoc(runRef('owner-1'), {
+      status: 'in_progress', reopen_history: [entry({ previous_outcome: { code: 'ready' } })],
+    }));
+    await assertFails(updateDoc(runRef('owner-1'), { status: 'in_progress', reopen_history: [entry(), entry()] }));
+    await assertFails(updateDoc(runRef('t1'), { status: 'in_progress', reopen_history: [entry()] }));
+  });
+
+  it('probe 2: answers on a reopened run can be overwritten but not deleted', async () => {
+    await seed();
+    await reopen();
+    for (const uid of ['owner-1', 'm1']) {
+      await assertFails(deleteDoc(doc(authed(uid), P('stores/s1/runs/r1/responses/item1'))));
+    }
+    await assertSucceeds(updateDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { value: 'no' }));
+  });
+
+  it('probe 3: outcome, template snapshot and authorship are locked after reopen', async () => {
+    await seed();
+    await reopen();
+    for (const uid of ['owner-1', 'm1']) {
+      await assertFails(updateDoc(runRef(uid), { outcome: { code: 'ready' } }));
+      await assertFails(updateDoc(runRef(uid), { template_snapshot: { title: 'Forged', version: 9, sections: [] } }));
+      await assertFails(updateDoc(runRef(uid), { template_version: 9 }));
+      await assertFails(updateDoc(runRef(uid), { submitted_by: uid }));
+      await assertFails(updateDoc(runRef(uid), { started_by: uid }));
+      await assertFails(updateDoc(runRef(uid), { submitted_at: 1 }));
+    }
+  });
+
+  it('probe 4: a reopened (ever-submitted) run cannot be deleted', async () => {
+    await seed();
+    await reopen();
+    for (const uid of ['owner-1', 'm1', 't1']) {
+      await assertFails(deleteDoc(runRef(uid)));
+    }
+  });
+
+  it('probe 5/6: a second reopen must keep the first entry; history cannot be truncated', async () => {
+    await seed();
+    await reopen('m1');
+    await assertFails(updateDoc(runRef('m1'), { reopen_history: [] }));
+    await assertFails(updateDoc(runRef('owner-1'), { reopen_history: [entry({ reason: 'rewritten' })] }));
+    // Resubmit, then a second reopen must preserve entry #1 verbatim.
+    await assertSucceeds(updateDoc(runRef('t1'), {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1', submitted_by_name: 'Team One',
+      outcome: { code: 'ready' },
+    }));
+    await assertFails(updateDoc(runRef('m1'), {
+      status: 'in_progress',
+      reopen_history: [entry({ reason: 'rewritten' }), entry({ previous_outcome: { code: 'ready' } })],
+    }));
+    await assertSucceeds(updateDoc(runRef('m1'), {
+      status: 'in_progress',
+      reopen_history: [entry(), entry({ previous_outcome: { code: 'ready' } })],
+    }));
+  });
+
+  it('probe 7: resubmitting is the real app path and leaves a permanent trace', async () => {
+    await seed();
+    await reopen();
+    await assertSucceeds(updateDoc(doc(authed('t1'), P('stores/s1/runs/r1/responses/item1')), { value: 'corrected' }));
+    // Resubmission must be attributed to the actor writing it.
+    await assertFails(updateDoc(runRef('owner-1'), {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 't1', submitted_by_name: 'Team One',
+      outcome: { code: 'ready' },
+    }));
+    await assertSucceeds(updateDoc(runRef('m1'), {
+      status: 'submitted', submitted_at: Date.now(), submitted_by: 'm1', submitted_by_name: 'Manager',
+      outcome: { code: 'ready' },
+    }));
+    const snap = await getDoc(runRef('owner-1'));
+    if (snap.data().reopen_history.length !== 1) throw new Error('history lost');
+    if (snap.data().reopen_history[0].previous_outcome.code !== 'not_ready') throw new Error('prior outcome lost');
+  });
+
+  it('a legacy run reopened before this fix (submitted_at, no history) stays undeletable', async () => {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, P('stores/s1/runs/legacy')), {
+        type: 'closing', status: 'in_progress', store_id: 's1', started_by: 't1', created_at: Date.now(),
+        submitted_at: Date.now() - 86400000, submitted_by: 't1', outcome: NOT_READY,
+      });
+      await setDoc(doc(db, P('stores/s1/runs/legacy/responses/item1')), { answered: true, value: 'yes' });
+    });
+    for (const uid of ['owner-1', 'm1']) {
+      await assertFails(deleteDoc(doc(authed(uid), P('stores/s1/runs/legacy/responses/item1'))));
+      await assertFails(deleteDoc(doc(authed(uid), P('stores/s1/runs/legacy'))));
+    }
+  });
+
+  it('a manager cannot flip a run to submitted outside the attributed submit path', async () => {
+    await seed();
+    await reopen();
+    // Un-reopening by status alone (keeping the stale outcome) is denied.
+    await assertFails(updateDoc(runRef('m1'), { status: 'submitted' }));
+    await seedStore({ storeId: 's2', ownerId: 'owner-2', teamIds: ['t2'] });
+    await assertSucceeds(setDoc(doc(authed('t2'), P('stores/s2/runs/r5')), {
+      type: 'closing', status: 'active', store_id: 's2', started_by: 't2', created_at: Date.now(),
+    }));
+    await assertFails(updateDoc(doc(authed('owner-2'), P('stores/s2/runs/r5')), { status: 'submitted' }));
+  });
+
+  it('a never-submitted run can still be abandoned (deleted) by owner/manager', async () => {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r9')), {
+      type: 'opening', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r9/responses/a')), { answered: true }));
+    await assertSucceeds(deleteDoc(doc(authed('m1'), P('stores/s1/runs/r9/responses/a'))));
+    await assertSucceeds(deleteDoc(doc(authed('m1'), P('stores/s1/runs/r9'))));
   });
 });
 
@@ -385,6 +532,13 @@ describe('store templates (B1/B2)', () => {
     await assertFails(setDoc(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/9')), tpl({ version: 9 })));
     // Kind and store are fixed.
     await assertFails(updateDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), { version: 4, kind: 'custom' }));
+    // A template bump must ship its matching version doc in the same batch.
+    await assertFails(updateDoc(doc(authed('owner-1'), P('stores/s1/templates/closing')), { version: 4, title: 'no history' }));
+    // The version doc for the current version must match the template's sections.
+    const forged = writeBatch(authed('owner-1'));
+    forged.update(doc(authed('owner-1'), P('stores/s1/templates/closing')), { version: 4 });
+    forged.set(doc(authed('owner-1'), P('stores/s1/templates/closing/versions/4')), tpl({ version: 4, sections: [] }));
+    await assertFails(forged.commit());
   });
 
   it('only custom checklists can be deleted', async () => {
@@ -593,10 +747,17 @@ describe('run submission and transitions', () => {
         status: 'in_progress', reopen_reason: 'not manager',
       })
     );
-    // The owner can reopen with history.
+    // The owner cannot reopen without leaving a history entry...
+    await assertFails(
+      updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), {
+        status: 'in_progress', reopen_reason: 'correcting an entry',
+      })
+    );
+    // ...and can reopen with one that records the prior outcome.
     await assertSucceeds(
       updateDoc(doc(authed('owner-1'), P('stores/s1/runs/r1')), {
         status: 'in_progress', reopen_reason: 'correcting an entry',
+        reopen_history: [{ reason: 'correcting an entry', previous_outcome: { code: 'ready_with_issues' } }],
       })
     );
   });

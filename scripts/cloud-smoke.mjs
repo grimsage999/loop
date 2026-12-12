@@ -43,7 +43,12 @@ function teardownFirestore() {
     ...(inviteToken ? [`artifacts/${APP}/storeInvites/${inviteToken}`] : []),
   ];
   for (const path of paths) {
-    if (!path.startsWith('artifacts/loop-smoke/')) throw new Error(`refusing to delete outside loop-smoke: ${path}`);
+    const segments = path.split('/');
+    if (
+      !path.startsWith('artifacts/loop-smoke/')
+      || segments.length < 4
+      || !segments.every((seg) => /^[A-Za-z0-9_-]+$/.test(seg))
+    ) throw new Error(`refusing to delete outside loop-smoke: ${path}`);
     const r = firebaseCli(['firestore:delete', path, '--recursive', '--force', '--project', PROJECT]);
     if (r.status !== 0) {
       console.warn(`WARN  teardown could not delete ${path}: ${(r.stderr || r.stdout || r.error?.message || '').trim().split('\n').pop()}`);

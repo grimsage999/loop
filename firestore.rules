@@ -167,7 +167,8 @@ service cloud.firestore {
         && request.resource.data.store_id == resource.data.store_id
         && request.resource.data.kind == resource.data.kind
         && request.resource.data.version == resource.data.version + 1
-        && request.resource.data.sections is list;
+        && request.resource.data.sections is list
+        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)/versions/$(string(request.resource.data.version)));
       // Only custom checklists can be deleted; the opening/closing pair stays.
       allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
         && resource.data.kind == 'custom';
@@ -180,7 +181,11 @@ service cloud.firestore {
           && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
           && request.resource.data.version is int
           && versionId == string(request.resource.data.version)
-          && request.resource.data.version <= getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version;
+          && request.resource.data.version <= getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version
+          && (
+            request.resource.data.version < getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version
+            || request.resource.data.get('sections', null) == getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.sections
+          );
         allow update, delete: if false;
       }
     }
@@ -197,12 +202,18 @@ service cloud.firestore {
       // owner/manager only. Item-level answers live in the responses
       // subcollection below so a team member never needs run-doc writes.
       // Submitted runs are immutable for EVERY role. The one exception is the
-      // owner/manager reopen transition (submitted -> in_progress), which may
-      // only touch the reopen fields; answers can then be corrected and the
-      // run re-submitted, with the prior outcome kept in reopen_history.
+      // owner/manager reopen transition (submitted -> in_progress), which must
+      // append exactly one reopen_history entry recording the prior outcome.
+      // History, template snapshot and authorship are locked on every other
+      // write, so a reopened run cannot be quietly rewritten or erased.
       allow update: if (
           get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
           && resource.data.status != 'submitted'
+          && request.resource.data.status in ['active', 'in_progress']
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+            ['template_snapshot', 'template_version', 'template_id', 'store_id', 'started_by',
+             'reopen_history', 'outcome', 'submitted_at', 'submitted_by', 'submitted_by_name']
+          )
         )
         || (
           get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
@@ -211,6 +222,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
             ['status', 'reopen_history', 'reopen_reason', 'reopened_at', 'reopened_by', 'reopened_by_name']
           )
+          && reopenAppendsOneEntry()
         )
         // A member may submit their own active run, but only by changing
         // submission fields — no template, response, or history tampering.
@@ -219,12 +231,29 @@ service cloud.firestore {
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
           && resource.data.status in ['active', 'in_progress']
           && request.resource.data.status == 'submitted'
+          && request.resource.data.submitted_by == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(
             ['status', 'submitted_at', 'submitted_by', 'submitted_by_name', 'outcome']
           )
         );
+
+      // reopen_history is append-only: the old entries stay byte-identical
+      // and the new last entry carries the outcome being reopened.
+      function reopenAppendsOneEntry() {
+        let oldHist = resource.data.get('reopen_history', []);
+        let newHist = request.resource.data.get('reopen_history', []);
+        return newHist is list
+          && newHist.size() == oldHist.size() + 1
+          && (oldHist.size() == 0 || newHist[0:oldHist.size()] == oldHist)
+          && newHist[oldHist.size()] is map
+          && newHist[oldHist.size()].get('previous_outcome', null) == resource.data.get('outcome', null);
+      }
+
+      // Only a run that was never submitted can be deleted (abandoned starts).
       allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
-        && resource.data.status != 'submitted';
+        && resource.data.status != 'submitted'
+        && !('submitted_at' in resource.data)
+        && resource.data.get('reopen_history', []).size() == 0;
 
       match /responses/{itemId} {
         allow read: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team'];
@@ -244,8 +273,12 @@ service cloud.firestore {
               && request.resource.data.get('waiver_at', 0) is number
             )
           );
+        // Answers on a run that was ever submitted can be corrected
+        // (overwritten) after a reopen, never deleted.
         allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
-          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress'];
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
+          && !('submitted_at' in get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data)
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.get('reopen_history', []).size() == 0;
       }
     }
 
