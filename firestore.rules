@@ -162,13 +162,16 @@ service cloud.firestore {
         && request.resource.data.version is int
         && request.resource.data.version >= 1
         && request.resource.data.kind in ['opening', 'closing', 'custom']
-        && request.resource.data.sections is list;
+        && request.resource.data.sections is list
+        // Every template is born with its matching version snapshot.
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)/versions/$(string(request.resource.data.version))).data.sections == request.resource.data.sections;
       allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
         && request.resource.data.store_id == resource.data.store_id
         && request.resource.data.kind == resource.data.kind
         && request.resource.data.version == resource.data.version + 1
         && request.resource.data.sections is list
-        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)/versions/$(string(request.resource.data.version)));
+        // The bump ships a version snapshot with exactly these sections.
+        && getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)/versions/$(string(request.resource.data.version))).data.sections == request.resource.data.sections;
       // Only custom checklists can be deleted; the opening/closing pair stays.
       allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
         && resource.data.kind == 'custom';
@@ -183,8 +186,18 @@ service cloud.firestore {
           && versionId == string(request.resource.data.version)
           && request.resource.data.version <= getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version
           && (
-            request.resource.data.version < getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version
-            || request.resource.data.get('sections', null) == getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.sections
+            // The current version must match the template exactly...
+            (
+              request.resource.data.version == getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version
+              && request.resource.data.get('sections', null) == getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.sections
+            )
+            // ...and the only earlier version that may be written is the
+            // unsaved starter, in the same batch that first creates the
+            // template doc (no backfilling an existing template's history).
+            || (
+              !exists(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId))
+              && request.resource.data.version == getAfter(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/templates/$(templateId)).data.version - 1
+            )
           );
         allow update, delete: if false;
       }
@@ -211,8 +224,10 @@ service cloud.firestore {
           && resource.data.status != 'submitted'
           && request.resource.data.status in ['active', 'in_progress']
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
-            ['template_snapshot', 'template_version', 'template_id', 'store_id', 'started_by',
-             'reopen_history', 'outcome', 'submitted_at', 'submitted_by', 'submitted_by_name']
+            ['template_snapshot', 'template_version', 'template_id', 'store_id', 'type',
+             'started_by', 'started_by_name', 'started_at',
+             'reopen_history', 'reopen_reason', 'reopened_at', 'reopened_by', 'reopened_by_name',
+             'outcome', 'submitted_at', 'submitted_by', 'submitted_by_name']
           )
         )
         || (
@@ -224,8 +239,9 @@ service cloud.firestore {
           )
           && reopenAppendsOneEntry()
         )
-        // A member may submit their own active run, but only by changing
-        // submission fields — no template, response, or history tampering.
+        // Any member may submit (or resubmit) an active run, attributed to
+        // themselves, by changing only submission fields — no template,
+        // response, or history tampering.
         || (
           signedIn()
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
@@ -246,13 +262,16 @@ service cloud.firestore {
           && newHist.size() == oldHist.size() + 1
           && (oldHist.size() == 0 || newHist[0:oldHist.size()] == oldHist)
           && newHist[oldHist.size()] is map
-          && newHist[oldHist.size()].get('previous_outcome', null) == resource.data.get('outcome', null);
+          && newHist[oldHist.size()].get('previous_outcome', null) == resource.data.get('outcome', null)
+          && newHist[oldHist.size()].get('previous_submitted_by', null) == resource.data.get('submitted_by', null)
+          && newHist[oldHist.size()].get('previous_submitted_at', null) == resource.data.get('submitted_at', null)
+          && newHist[oldHist.size()].get('reopened_by_uid', null) == request.auth.uid;
       }
 
       // Only a run that was never submitted can be deleted (abandoned starts).
       allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
         && resource.data.status != 'submitted'
-        && !('submitted_at' in resource.data)
+        && resource.data.get('submitted_at', null) == null
         && resource.data.get('reopen_history', []).size() == 0;
 
       match /responses/{itemId} {
@@ -277,7 +296,7 @@ service cloud.firestore {
         // (overwritten) after a reopen, never deleted.
         allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
-          && !('submitted_at' in get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data)
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.get('submitted_at', null) == null
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.get('reopen_history', []).size() == 0;
       }
     }

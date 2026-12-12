@@ -2803,9 +2803,12 @@ export default function App() {
     const historyEntry = {
       reopened_at: now,
       reopened_by_name: actorName,
+      reopened_by_uid: user.uid,
       reason: reason.trim(),
-      previous_submitted_at: targetRun.submitted_at,
-      previous_outcome: targetRun.outcome,
+      previous_submitted_at: targetRun.submitted_at ?? null,
+      previous_submitted_by: targetRun.submitted_by ?? null,
+      previous_submitted_by_name: targetRun.submitted_by_name ?? null,
+      previous_outcome: targetRun.outcome ?? null,
     };
 
     const updates = {
