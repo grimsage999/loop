@@ -183,6 +183,20 @@ describe('L5: shared lists', () => {
     // t1 still carries bob until the owner's follow-up batch; the list decides.
     await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { completed: true }));
   });
+  it('L5-deny-move-task: a collaborator cannot move the owner\'s task into a list they control', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P('sharedLists/list2')), { title: 'Mine', owner_id: 'bob', members: ['bob'], is_shared: true }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2', members: ['bob'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2' }));
+    const t1 = (await getDoc(doc(authed('alice'), P(T('t1'))))).data();
+    if (t1.list_id !== 'list1' || !t1.members.includes('alice')) throw new Error('task was moved');
+  });
+  it('L5-deny-removed-move: a removed collaborator cannot rescue a task by moving it', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P('sharedLists/list2')), { title: 'Mine', owner_id: 'bob', members: ['bob'], is_shared: true }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2', members: ['bob'] }));
+  });
   it('L5-allow-app-paths: share, collaborator adds + completes, owner adds/removes members', async () => {
     // migrateListToShared: list + tasks in one batch.
     await seedShared();

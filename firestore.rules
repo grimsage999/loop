@@ -55,13 +55,16 @@ service cloud.firestore {
         && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(request.resource.data.list_id))
         && request.auth.uid in sharedListAfter(appId, request.resource.data.list_id).members
         && request.resource.data.members.toSet() == sharedListAfter(appId, request.resource.data.list_id).members.toSet();
+      // list_id is immutable: a task never changes lists (the app has no
+      // move-task path), so it can't be carried out of the owner's reach.
       allow update: if request.auth != null
         && request.auth.uid in resource.data.members
-        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(request.resource.data.list_id))
-        && request.auth.uid in sharedListAfter(appId, request.resource.data.list_id).members
+        && request.resource.data.list_id == resource.data.list_id
+        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(resource.data.list_id))
+        && request.auth.uid in sharedListAfter(appId, resource.data.list_id).members
         && (
-          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'list_id'])
-          || request.resource.data.members.toSet() == sharedListAfter(appId, request.resource.data.list_id).members.toSet()
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['members'])
+          || request.resource.data.members.toSet() == sharedListAfter(appId, resource.data.list_id).members.toSet()
         );
       allow delete: if request.auth != null
         && request.auth.uid in resource.data.members;
