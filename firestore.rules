@@ -38,12 +38,32 @@ service cloud.firestore {
         && request.auth.uid == resource.data.owner_id;
     }
 
+    // A shared task belongs to its shared list: only the list's current
+    // members (owner + collaborators) may add or edit it, and its members
+    // must mirror the list's, so nobody can hide a task from the owner or
+    // leak it to an outsider. getAfter() lets the share/unshare batches and
+    // the owner's member-sync batch (list first, then tasks) pass.
+    function sharedListAfter(appId, listId) {
+      return getAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(listId)).data;
+    }
+
     match /artifacts/{appId}/sharedTasks/{taskId} {
       allow read: if request.auth != null
         && request.auth.uid in resource.data.members;
       allow create: if request.auth != null
-        && request.auth.uid in request.resource.data.members;
-      allow update, delete: if request.auth != null
+        && request.auth.uid in request.resource.data.members
+        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(request.resource.data.list_id))
+        && request.auth.uid in sharedListAfter(appId, request.resource.data.list_id).members
+        && request.resource.data.members.toSet() == sharedListAfter(appId, request.resource.data.list_id).members.toSet();
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.members
+        && existsAfter(/databases/$(database)/documents/artifacts/$(appId)/sharedLists/$(request.resource.data.list_id))
+        && request.auth.uid in sharedListAfter(appId, request.resource.data.list_id).members
+        && (
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['members', 'list_id'])
+          || request.resource.data.members.toSet() == sharedListAfter(appId, request.resource.data.list_id).members.toSet()
+        );
+      allow delete: if request.auth != null
         && request.auth.uid in resource.data.members;
     }
 
