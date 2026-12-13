@@ -118,7 +118,11 @@ service cloud.firestore {
           && request.resource.data.added_by == get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.created_by
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.store_id == storeId
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.status == 'pending'
-          && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.expires_at > request.time.toMillis();
+          && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.expires_at > request.time.toMillis()
+          // Single use: the same batch must flip this invite to accepted by
+          // the redeeming user, so a token can never seat a second person.
+          && getAfter(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.status == 'accepted'
+          && getAfter(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.redeemed_by == request.auth.uid;
 
         // Removal: owner may remove anyone; manager may remove team members only.
         allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner']
@@ -349,8 +353,9 @@ service cloud.firestore {
         && request.resource.data.expires_at > request.time.toMillis();
 
       // Readable only by holding the token (the document ID). This is the
-        // secret-bearing read; there is no list access.
-      allow read: if signedIn();
+      // secret-bearing read; listing would expose every token, so it is denied.
+      allow get: if signedIn();
+      allow list: if false;
 
       // Redemption marks the invite accepted; the redeeming user must hold
       // membership — created in this same atomic batch (getAfter view).

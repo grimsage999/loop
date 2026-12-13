@@ -17,6 +17,9 @@ import {
   collection,
   addDoc,
   writeBatch,
+  getDocs,
+  query,
+  where,
 } from 'firebase/firestore';
 
 let testEnv;
@@ -893,5 +896,67 @@ describe('run submission and transitions', () => {
         status: 'resolved', acknowledged_by: 't1', acknowledged_at: Date.now(),
       })
     );
+  });
+});
+
+// L2 — invites: get-not-list, single-use redemption.
+describe('L2: invites are get-only and single-use', () => {
+  function redeemBatch(uid, token, { flip = true, redeemedBy = uid } = {}) {
+    const db = authed(uid);
+    const b = writeBatch(db);
+    b.set(doc(db, P(`stores/s1/members/${uid}`)), {
+      role: 'team', added_by: 'owner-1', invite_token: token, joined_at: Date.now(),
+    });
+    b.set(doc(db, P(`storeMembers/s1_${uid}`)), { store_id: 's1', uid, role: 'team' });
+    if (flip) {
+      b.update(doc(db, P(`storeInvites/${token}`)), {
+        status: 'accepted', redeemed_by: redeemedBy, redeemed_at: Date.now(),
+      });
+    }
+    return b.commit();
+  }
+
+  it('L2-deny-list: a signed-in non-member cannot list storeInvites', async () => {
+    await seedStore({ storeId: 's1' });
+    await seedInvite('s1', 'owner-1');
+    await assertFails(getDocs(collection(authed('stranger'), P('storeInvites'))));
+    await assertFails(getDocs(query(collection(authed('stranger'), P('storeInvites')), where('store_id', '==', 's1'))));
+  });
+  it('L2-allow-get: a signed-in invitee can still get an invite by its token', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    const snap = await assertSucceeds(getDoc(doc(authed('invitee'), P(`storeInvites/${token}`))));
+    if (snap.data().store_id !== 's1') throw new Error('invite preview returned the wrong store');
+  });
+  it('L2-deny-noflip: a membership created without flipping the invite to accepted is denied', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    await assertFails(redeemBatch('invitee', token, { flip: false }));
+    await assertFails(getDoc(doc(authed('invitee'), P('stores/s1'))));
+  });
+  it('L2-deny-flip-for-other: the invite must be accepted by the redeeming user', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    await assertFails(redeemBatch('invitee', token, { redeemedBy: 'someone-else' }));
+  });
+  it('L2-deny-second-redeem: a second redemption of the same token is denied', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    await assertSucceeds(redeemBatch('invitee', token));
+    await assertFails(redeemBatch('second', token));
+    await assertFails(redeemBatch('second', token, { flip: false }));
+    await assertFails(getDoc(doc(authed('second'), P('stores/s1'))));
+  });
+  it('L2-deny-reuse-without-flip: two people cannot share one token by skipping the flip', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    await assertFails(redeemBatch('first', token, { flip: false }));
+    await assertFails(redeemBatch('second', token, { flip: false }));
+  });
+  it('L2-allow-redeem: the real single-batch redemption still works', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    await assertSucceeds(redeemBatch('invitee', token));
+    await assertSucceeds(getDoc(doc(authed('invitee'), P('stores/s1'))));
   });
 });
