@@ -306,18 +306,35 @@ service cloud.firestore {
 
       allow create: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && request.resource.data.created_by == request.auth.uid
-        && request.resource.data.store_id == storeId;
+        && request.resource.data.store_id == storeId
+        // State machine: every issue is born open.
+        && request.resource.data.status == 'open';
 
+      // State machine: open -> in_progress (acknowledge, any member);
+      // open|in_progress -> resolved (owner/manager, attributed note);
+      // resolved -> open (owner/manager, recorded reason).
       allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && (
           // Acknowledgment / assignment / note updates: any member.
           // ('Seen' moves open -> in_progress without resolving anything.)
           (resource.data.status == 'open' && request.resource.data.status == 'in_progress')
-          || request.resource.data.status == resource.data.status
+          // Same-status edits. A resolved issue's record (title, resolution,
+          // assignee) is owner/manager-only; team may still add updates.
+          || (
+            request.resource.data.status == resource.data.status
+            && (
+              resource.data.status != 'resolved'
+              || get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+              || !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+                ['title', 'description', 'resolution_note', 'resolved_note', 'resolved_by',
+                 'resolved_by_name', 'resolved_at', 'assignee_name', 'owner_name']
+              )
+            )
+          )
           // Resolution: requires an attributed note.
           || (
             request.resource.data.status == 'resolved'
-            && resource.data.status != 'resolved'
+            && resource.data.status in ['open', 'in_progress']
             && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
             && request.resource.data.resolved_note is string
             && request.resource.data.resolved_note != ''
@@ -327,7 +344,7 @@ service cloud.firestore {
           // Reopening: manager or owner only, with a recorded reason.
           || (
             resource.data.status == 'resolved'
-            && request.resource.data.status != 'resolved'
+            && request.resource.data.status == 'open'
             && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
             && request.resource.data.get('reopened_reason', '') != ''
           )
