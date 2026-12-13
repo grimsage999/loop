@@ -17,7 +17,7 @@ cloud sync when Firebase credentials are provided.
   used as if data were persisting. See `.env.example` for the exact keys and formats.
 - **Cloud mode:** set env vars `VITE_FIREBASE_CONFIG` (JSON string of the Firebase web config),
   optional `VITE_FIREBASE_APP_ID` (defaults to `loop-mvp-default`), and optional
-  `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in anonymously when no token is given.
+  `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in with email/password; there is no anonymous or guest account (the no-account path is the in-memory demo, `/?demo=1`).
 - Personal data paths: `artifacts/{appId}/users/{uid}/lists|tasks|stores|runs|issues`.
 
 ### Phase 2 — Sharing (implemented)
