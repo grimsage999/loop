@@ -8,10 +8,16 @@ import { readFileSync } from 'node:fs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs,
-  collection, query, where, addDoc, updateDoc, setDoc,
+  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc,
 } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
-import { createStoreWithOwner, createInvite, redeemInvite, removeStoreMember, mirrorId } from '../src/lib/cloud.js';
+import {
+  createStoreWithOwner, createInvite, redeemInvite, removeStoreMember, mirrorId,
+  saveTemplateVersion, createTemplate, deleteCustomTemplate,
+} from '../src/lib/cloud.js';
+import {
+  starterTemplatesFor, resolveStoreTemplates, buildNextVersion, newCustomTemplate, duplicateTemplate,
+} from '../src/lib/templates.ts';
 
 const APP = 'loop-int-app';
 const STORE = { name: 'Corner Bodega', code: 'CB-01', timezone: 'America/New_York' };
@@ -187,5 +193,138 @@ describe('two-account store collaboration', () => {
         role: 'team', added_by: strangerUid, invite_token: 'guess', joined_at: 1,
       })
     );
+  });
+
+  // Que Q8: an owner edits the closing checklist, a new run sees the new
+  // items, and yesterday's submitted run is byte-for-byte unchanged.
+  test('template edit creates v2; new run uses it; submitted run is untouched (Q8)', async () => {
+    const owner = makeUserClient('owner-q8');
+    const member = makeUserClient('member-q8');
+    const ownerUid = await signUp(owner);
+    const memberUid = await signUp(member);
+    const storeId = 's-q8';
+
+    // New store: starters saved as v1 in the creation batch.
+    await assertSucceeds(createStoreWithOwner({
+      db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE,
+      templates: starterTemplatesFor(storeId),
+    }));
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+    const inviteData = (await getDoc(doc(member.db, 'artifacts', APP, 'storeInvites', token))).data();
+    await assertSucceeds(redeemInvite({ db: member.db, appId: APP, uid: memberUid, token, inviteData }));
+
+    const tplCol = (db) => collection(db, 'artifacts', APP, 'stores', storeId, 'templates');
+    const loadTemplates = async (db) =>
+      resolveStoreTemplates(storeId, (await getDocs(tplCol(db))).docs.map((d) => ({ ...d.data(), id: d.id })));
+
+    const v1 = (await loadTemplates(member.db)).find((t) => t.id === 'closing');
+    expect(v1.version).toBe(1);
+    expect(v1.is_starter).toBe(false);
+    expect((await getDoc(doc(owner.db, 'artifacts', APP, 'stores', storeId, 'templates', 'closing', 'versions', '1'))).exists()).toBe(true);
+
+    // "Yesterday": member runs and submits the v1 closing checklist.
+    const runsCol = collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs');
+    const yRef = await assertSucceeds(addDoc(runsCol, {
+      store_id: storeId, type: 'closing', status: 'in_progress', started_by: memberUid,
+      operational_date: '2026-12-10', template_id: v1.id, template_version: v1.version,
+      template_snapshot: JSON.parse(JSON.stringify(v1)), responses: {},
+    }));
+    const firstItem = v1.sections[0].items[0];
+    await assertSucceeds(setDoc(doc(runsCol, yRef.id, 'responses', firstItem.id), { answered: true, value: 'yes' }));
+    await assertSucceeds(updateDoc(doc(runsCol, yRef.id), {
+      status: 'submitted', submitted_at: '2026-12-10T23:00:00Z', submitted_by: memberUid,
+      submitted_by_name: 'Member', outcome: { code: 'ready', label: 'Ready' },
+    }));
+    const freeze = async () => {
+      const r = await getDoc(doc(owner.db, 'artifacts', APP, 'stores', storeId, 'runs', yRef.id));
+      const resp = await getDocs(collection(owner.db, 'artifacts', APP, 'stores', storeId, 'runs', yRef.id, 'responses'));
+      return JSON.stringify({ run: r.data(), responses: resp.docs.map((d) => [d.id, d.data()]) });
+    };
+    const before = await freeze();
+
+    // A team member cannot save a new version.
+    const memberDraft = { ...v1, title: 'Member edit' };
+    await assertFails(saveTemplateVersion({
+      db: member.db, appId: APP, storeId, previous: v1,
+      next: buildNextVersion(v1, memberDraft, { uid: memberUid, name: 'M' }, '2026-12-11T10:00:00Z'),
+    }));
+
+    // Owner edits: drop the first section, add a cash-office section with a count item.
+    const draft = JSON.parse(JSON.stringify(v1));
+    draft.sections = [
+      ...draft.sections.slice(1),
+      { id: 'sec-cash', title: 'Cash office', items: [
+        { id: 'cash-safe', title: 'Count the safe drop bags', response_type: 'number', min_acceptable: 2, required: true, blocking: true },
+      ] },
+    ];
+    const v2 = buildNextVersion(v1, draft, { uid: ownerUid, name: 'Owner' }, '2026-12-11T10:00:00Z');
+    await assertSucceeds(saveTemplateVersion({ db: owner.db, appId: APP, storeId, previous: v1, next: v2 }));
+    // Saving the same version twice (stale editor) is rejected.
+    await assertFails(saveTemplateVersion({ db: owner.db, appId: APP, storeId, previous: v1, next: v2 }));
+
+    const current = (await loadTemplates(member.db)).find((t) => t.id === 'closing');
+    expect(current.version).toBe(2);
+    const v1Doc = await getDoc(doc(owner.db, 'artifacts', APP, 'stores', storeId, 'templates', 'closing', 'versions', '1'));
+    const v2Doc = await getDoc(doc(owner.db, 'artifacts', APP, 'stores', storeId, 'templates', 'closing', 'versions', '2'));
+    expect(v1Doc.data().sections.length).toBe(v1.sections.length);
+    expect(v2Doc.data().version).toBe(2);
+
+    // Today's run snapshots v2 and sees the new item.
+    const tRef = await assertSucceeds(addDoc(runsCol, {
+      store_id: storeId, type: 'closing', status: 'in_progress', started_by: memberUid,
+      operational_date: '2026-12-11', template_id: current.id, template_version: current.version,
+      template_snapshot: JSON.parse(JSON.stringify(current)), responses: {},
+    }));
+    const today = (await getDoc(doc(runsCol, tRef.id))).data();
+    const todayIds = today.template_snapshot.sections.flatMap((s) => s.items.map((i) => i.id));
+    expect(today.template_version).toBe(2);
+    expect(todayIds).toContain('cash-safe');
+    expect(todayIds).not.toContain(firstItem.id);
+
+    // Yesterday's submitted run: byte-for-byte unchanged.
+    const after = await freeze();
+    expect(after).toBe(before);
+    expect(JSON.parse(after).run.template_snapshot.sections.flatMap((s) => s.items.map((i) => i.id))).toContain(firstItem.id);
+  });
+
+  test('custom checklist and duplicate: create, edit, delete; opening/closing cannot be deleted', async () => {
+    const owner = makeUserClient('owner-b2');
+    const ownerUid = await signUp(owner);
+    const storeId = 's-b2';
+    await assertSucceeds(createStoreWithOwner({
+      db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE, templates: starterTemplatesFor(storeId),
+    }));
+    const actor = { uid: ownerUid, name: 'Owner' };
+    const mid = newCustomTemplate({ id: 'custom-mid', title: 'Mid-day check', storeId, actor, nowIso: '2026-12-11T12:00:00Z' });
+    mid.sections[0].items[0].title = 'Restrooms stocked';
+    await assertSucceeds(createTemplate({ db: owner.db, appId: APP, storeId, template: mid }));
+    const [opening] = starterTemplatesFor(storeId);
+    const dup = duplicateTemplate(opening, { id: 'custom-dup', storeId, actor, nowIso: '2026-12-11T12:00:00Z' });
+    await assertSucceeds(createTemplate({ db: owner.db, appId: APP, storeId, template: dup }));
+
+    const saved = (await getDocs(collection(owner.db, 'artifacts', APP, 'stores', storeId, 'templates'))).docs.map((d) => ({ ...d.data(), id: d.id }));
+    expect(resolveStoreTemplates(storeId, saved).map((t) => t.id)).toEqual(['opening', 'closing', 'custom-dup', 'custom-mid']);
+
+    const midV2 = buildNextVersion(mid, { ...mid, title: 'Mid-day walk' }, actor, '2026-12-11T13:00:00Z');
+    await assertSucceeds(saveTemplateVersion({ db: owner.db, appId: APP, storeId, previous: mid, next: midV2 }));
+
+    await assertSucceeds(deleteCustomTemplate({ db: owner.db, appId: APP, storeId, templateId: 'custom-dup' }));
+    await assertFails(deleteDoc(doc(owner.db, 'artifacts', APP, 'stores', storeId, 'templates', 'closing')));
+  });
+
+  test('legacy store with no saved templates: first save writes starter v1 history and v2', async () => {
+    const owner = makeUserClient('owner-legacy');
+    const ownerUid = await signUp(owner);
+    const storeId = 's-legacy';
+    // Created before B1: no templates in the batch.
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const [, starterClosing] = resolveStoreTemplates(storeId, []);
+    expect(starterClosing.is_starter).toBe(true);
+    const next = buildNextVersion(starterClosing, { ...starterClosing, title: 'Closing (ours)' }, { uid: ownerUid, name: 'O' }, '2026-12-11T12:00:00Z');
+    await assertSucceeds(saveTemplateVersion({ db: owner.db, appId: APP, storeId, previous: starterClosing, next }));
+    const base = ['artifacts', APP, 'stores', storeId, 'templates', 'closing'];
+    expect((await getDoc(doc(owner.db, ...base))).data().version).toBe(2);
+    expect((await getDoc(doc(owner.db, ...base, 'versions', '1'))).data().title).toBe('Store Closing');
+    expect((await getDoc(doc(owner.db, ...base, 'versions', '2'))).data().title).toBe('Closing (ours)');
   });
 });

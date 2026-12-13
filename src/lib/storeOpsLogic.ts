@@ -45,7 +45,7 @@ export interface StoreIssue {
 
 export interface ChecklistRun {
   id?: string;
-  type?: 'opening' | 'closing' | string;
+  type?: 'opening' | 'closing' | 'custom' | string;
   status?: 'active' | 'in_progress' | 'submitted' | string;
   store_id?: string;
   template_snapshot?: { sections?: ChecklistSection[] };
@@ -294,12 +294,16 @@ export function evaluateChecklistRun(
       outcomeReason = 'All required checks are answered with no unresolved blocking issues.';
     }
   } else {
-    // Store Closing Outcomes (never claims "safe/secure/compliant")
+    // Store Closing Outcomes (never claims "safe/secure/compliant").
+    // Custom checklists (e.g. a mid-day check) share the closing outcome rules
+    // with neutral wording.
+    const noun = run?.type === 'custom' ? 'checklist' : 'closing';
+    const Noun = run?.type === 'custom' ? 'Checklist' : 'Closing checklist';
     if (missingRequired.length > 0) {
       outcomeCode = 'incomplete';
       outcomeLabel = 'Incomplete';
       outcomeTone = 'danger';
-      outcomeReason = `${missingRequired.length} required closing item${
+      outcomeReason = `${missingRequired.length} required ${noun} item${
         missingRequired.length === 1 ? ' remains' : 's remain'
       } unanswered.`;
     } else if (
@@ -315,10 +319,10 @@ export function evaluateChecklistRun(
       if (isAlreadySubmitted) {
         outcomeReason =
           totalIssues > 0
-            ? `Closing checklist submitted with ${totalIssues} unresolved issue${
+            ? `${Noun} submitted with ${totalIssues} unresolved issue${
                 totalIssues === 1 ? '' : 's'
               } for handoff.`
-            : `Closing checklist submitted with ${waivedItems.length} authorized waiver${
+            : `${Noun} submitted with ${waivedItems.length} authorized waiver${
                 waivedItems.length === 1 ? '' : 's'
               }.`;
       } else {
@@ -335,7 +339,7 @@ export function evaluateChecklistRun(
       outcomeCode = 'closing_complete';
       outcomeLabel = 'Checklist complete';
       outcomeTone = 'positive';
-      outcomeReason = 'All required closing checks have been recorded.';
+      outcomeReason = `All required ${noun} checks have been recorded.`;
     }
   }
 
@@ -352,4 +356,18 @@ export function evaluateChecklistRun(
     outcomeTone,
     outcomeReason,
   };
+}
+
+// Human labels for a run's checklist. Custom checklists use their template title.
+export function runChecklistLabel(run: Pick<ChecklistRun, 'type' | 'template_snapshot'> | null | undefined): string {
+  if (run?.type === 'opening') return 'Store Opening';
+  if (run?.type === 'closing') return 'Store Closing';
+  const title = (run?.template_snapshot as { title?: string } | undefined)?.title;
+  return title || 'Checklist';
+}
+
+export function runShortLabel(run: Pick<ChecklistRun, 'type' | 'template_snapshot'> | null | undefined): string {
+  if (run?.type === 'opening') return 'Opening';
+  if (run?.type === 'closing') return 'Closing';
+  return runChecklistLabel(run);
 }

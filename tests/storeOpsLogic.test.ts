@@ -6,6 +6,8 @@
 import { describe, test, expect } from 'bun:test';
 import {
   evaluateChecklistRun,
+  runChecklistLabel,
+  runShortLabel,
   isItemResponseUnfavorable,
   getOperationalDateInTimezone,
   type ChecklistItem,
@@ -241,5 +243,41 @@ describe('store operational date (timezone-aware)', () => {
 
   test('invalid timezone falls back without throwing', () => {
     expect(getOperationalDateInTimezone('Not/AZone')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('custom checklists (Batch B2)', () => {
+  const it = test;
+  const customRun = (responses = {}, status = 'in_progress') => ({
+    type: 'custom',
+    status,
+    template_snapshot: {
+      title: 'Mid-day check',
+      sections: [{ title: 'Floor', items: [
+        { id: 'c1', title: 'Restrooms stocked?', response_type: 'yes_no', required: true, blocking: false },
+      ] }],
+    },
+    responses,
+  });
+
+  it('uses neutral checklist wording instead of closing wording', () => {
+    const incomplete = evaluateChecklistRun(customRun(), []);
+    expect(incomplete.outcomeReason).toBe('1 required checklist item remains unanswered.');
+    const done = evaluateChecklistRun(customRun({ c1: { answered: true, value: 'yes' } }), []);
+    expect(done.outcomeReason).toBe('All required checklist checks have been recorded.');
+    expect(done.canSubmit).toBe(true);
+  });
+
+  it('labels runs by template title; opening/closing labels unchanged', () => {
+    expect(runChecklistLabel(customRun())).toBe('Mid-day check');
+    expect(runShortLabel(customRun())).toBe('Mid-day check');
+    expect(runChecklistLabel({ type: 'closing' })).toBe('Store Closing');
+    expect(runShortLabel({ type: 'opening' })).toBe('Opening');
+    expect(runChecklistLabel({ type: 'custom' })).toBe('Checklist');
+  });
+
+  it('closing copy is byte-identical to before', () => {
+    const closing = { ...customRun(), type: 'closing' };
+    expect(evaluateChecklistRun(closing, []).outcomeReason).toBe('1 required closing item remains unanswered.');
   });
 });
