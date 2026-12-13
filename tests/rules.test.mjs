@@ -836,6 +836,25 @@ describe('L3: issue integrity', () => {
     await assertFails(updateDoc(doc(authed('t1'), P(ISSUE)), { status: 'open' }));
     await assertFails(updateDoc(doc(authed('m1'), P(ISSUE)), { status: 'archived' }));
   });
+  it('L3-allow-response-on-resolved-link: a team member can still save an answer linked to a resolved issue', async () => {
+    // CodeRabbit repro: count logged -> issue created -> manager resolves while
+    // the run is active -> team corrects the count. The app now strips the
+    // protected fields (issueSyncPatch), so the response batch must pass.
+    await seedIssue('resolved');
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    const db = authed('t1');
+    const b = writeBatch(db);
+    b.update(doc(db, P(ISSUE)), { linked_run_ids: ['r1'], workaround: '', blocking: true });
+    b.set(doc(db, P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 2, linked_issue_id: 'i1' });
+    await assertSucceeds(b.commit());
+    // The unstripped batch (old app behavior) is the one the lock rejects.
+    const bad = writeBatch(db);
+    bad.update(doc(db, P(ISSUE)), { title: 'Bags (Count: 2)' });
+    bad.set(doc(db, P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 3, linked_issue_id: 'i1' });
+    await assertFails(bad.commit());
+  });
   it('L3-allow-lifecycle: open -> ack -> resolve -> reopen, and team can still note an active issue', async () => {
     await seedIssue('open');
     await assertSucceeds(updateDoc(doc(authed('t1'), P(ISSUE)), { assignee_name: 'Alex', updates: [{ text: 'on it' }] }));

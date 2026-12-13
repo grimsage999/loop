@@ -371,3 +371,21 @@ export function runShortLabel(run: Pick<ChecklistRun, 'type' | 'template_snapsho
   if (run?.type === 'closing') return 'Closing';
   return runChecklistLabel(run);
 }
+
+// Fields that make up a resolved issue's record. Firestore rules (L3) let only
+// owners/managers change them once an issue is resolved, so automatic sync from
+// a run response must leave them alone or the whole save batch is rejected.
+export const RESOLVED_ISSUE_PROTECTED_FIELDS = [
+  'title', 'description', 'resolution_note', 'resolved_note', 'resolved_by',
+  'resolved_by_name', 'resolved_at', 'assignee_name', 'owner_name',
+] as const;
+
+export function issueSyncPatch<T extends Record<string, unknown>>(
+  issueStatus: string | null | undefined,
+  patch: T
+): Partial<T> {
+  if (issueStatus !== 'resolved') return patch;
+  const out: Record<string, unknown> = { ...patch };
+  for (const key of RESOLVED_ISSUE_PROTECTED_FIELDS) delete out[key];
+  return out as Partial<T>;
+}

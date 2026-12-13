@@ -32,6 +32,7 @@ import {
   evaluateChecklistRun,
   runChecklistLabel,
   runShortLabel,
+  issueSyncPatch,
 } from './lib/storeOpsLogic';
 import {
   STARTER_OPERATIONAL_TEMPLATES,
@@ -2259,19 +2260,21 @@ export default function App() {
               );
               return {
                 ...iss,
-                ...(isOwnCurrentItemIssue
-                  ? {
-                      title: computedTitle,
-                      description: computedDescription,
-                      flagged_for_next_opening:
-                        targetRun.type === 'closing' ? true : isFlaggedNextOpening,
-                    }
-                  : {}),
-                linked_run_ids: nextLinkedRuns,
-                workaround: computedWorkaround || iss.workaround || '',
-                owner_name: computedOwner || iss.owner_name || '',
-                assignee_name: computedOwner || iss.assignee_name || '',
-                blocking: computedBlocking || Boolean(iss.blocking),
+                ...issueSyncPatch(iss.status, {
+                  ...(isOwnCurrentItemIssue
+                    ? {
+                        title: computedTitle,
+                        description: computedDescription,
+                        flagged_for_next_opening:
+                          targetRun.type === 'closing' ? true : isFlaggedNextOpening,
+                      }
+                    : {}),
+                  linked_run_ids: nextLinkedRuns,
+                  workaround: computedWorkaround || iss.workaround || '',
+                  owner_name: computedOwner || iss.owner_name || '',
+                  assignee_name: computedOwner || iss.assignee_name || '',
+                  blocking: computedBlocking || Boolean(iss.blocking),
+                }),
               };
             })
           );
@@ -2282,13 +2285,15 @@ export default function App() {
                 iss.id === existingIssue.id
                   ? {
                       ...iss,
-                      title: computedTitle,
-                      description: computedDescription,
-                      workaround: computedWorkaround,
-                      owner_name: computedOwner,
-                      assignee_name: computedOwner,
-                      blocking: computedBlocking,
-                      flagged_for_next_opening: isFlaggedNextOpening,
+                      ...issueSyncPatch(iss.status, {
+                        title: computedTitle,
+                        description: computedDescription,
+                        workaround: computedWorkaround,
+                        owner_name: computedOwner,
+                        assignee_name: computedOwner,
+                        blocking: computedBlocking,
+                        flagged_for_next_opening: isFlaggedNextOpening,
+                      }),
                     }
                   : iss
               )
@@ -2364,7 +2369,7 @@ export default function App() {
               )
             )
           );
-          batch.update(issDoc, {
+          batch.update(issDoc, issueSyncPatch(linkedExistingIssue.status, {
             ...(isOwnCurrentItemIssue
               ? {
                   title: computedTitle,
@@ -2378,11 +2383,11 @@ export default function App() {
             owner_name: computedOwner || linkedExistingIssue.owner_name || '',
             assignee_name: computedOwner || linkedExistingIssue.assignee_name || '',
             blocking: computedBlocking || Boolean(linkedExistingIssue.blocking),
-          });
+          }));
         } else if (shouldHaveIssue && templateItem) {
           if (existingIssue) {
             const issDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'issues', existingIssue.id);
-            batch.update(issDoc, {
+            batch.update(issDoc, issueSyncPatch(existingIssue.status, {
               title: computedTitle,
               description: computedDescription,
               workaround: computedWorkaround,
@@ -2390,7 +2395,7 @@ export default function App() {
               assignee_name: computedOwner,
               blocking: computedBlocking,
               flagged_for_next_opening: isFlaggedNextOpening,
-            });
+            }));
           } else {
             const deterministicId = `iss_${runId}_${itemId}`;
             nextResp.linked_issue_id = deterministicId;
