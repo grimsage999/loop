@@ -130,6 +130,58 @@ body {
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
+/* Loop color tokens (L35). Role names, current values; zero visual change.
+   Every hex color in the app lives here. Near-duplicates are intentionally
+   kept separate until the art-direction pass collapses them.
+   `static` emits every token so JS inline styles can use var(--color-*). */
+@theme static {
+  /* Surfaces */
+  --color-paper: #FAF9F6;
+  --color-sand: #F3F1EC;
+  --color-surface-sunken: #EAE6DD;
+  --color-surface-hover: #E8E4DA;
+
+  /* Lines */
+  --color-line: #E6E2D8;
+  --color-line-faint: #F0EDE6;
+  --color-line-strong: #CFC9BC;
+  --color-line-hover: #D0CBC0;
+
+  /* Ink */
+  --color-ink: #1C1B1A;
+  --color-ink-hover: #33312F;
+  --color-ink-2: #4A4742;
+  --color-ink-muted: #5C5954;
+  --color-ink-subtle: #7A766F;
+  --color-ink-faint: #9A958C;
+  --color-ink-faint-2: #8C877E;
+
+  /* Brand */
+  --color-brand: #E05A47;
+  --color-brand-hover: #c94b39;
+  --color-brand-hover-2: #c94d3c;
+  --color-brand-tint: #F3A493;
+
+  /* List palette */
+  --color-sage: #4D7C6F;
+  --color-sage-hover: #3f675c;
+  --color-sage-deep: #2C4C43;
+  --color-cobalt: #3B6E9C;
+  --color-cobalt-hover: #33628d;
+  --color-ochre: #D98A2B;
+  --color-plum: #7D5683;
+  --color-slate: #525866;
+
+  /* Danger */
+  --color-danger: #B3261E;
+
+  /* Status (reserved; aliases of today's values, not yet used by any class) */
+  --color-status-ready: var(--color-sage);
+  --color-status-attention: var(--color-amber-800);
+  --color-status-blocked: var(--color-red-700);
+  --color-status-info: var(--color-cobalt);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;

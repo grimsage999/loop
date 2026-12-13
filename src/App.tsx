@@ -172,12 +172,12 @@ try {
 // DESIGN TOKENS & CONSTANTS
 // ============================================================================
 const LIST_COLORS = [
-  { id: 'terracotta', name: 'Terracotta', hex: '#E05A47', bg: 'bg-[#E05A47]/10', text: 'text-[#E05A47]', ring: 'ring-[#E05A47]' },
-  { id: 'sage', name: 'Sage', hex: '#4D7C6F', bg: 'bg-[#4D7C6F]/10', text: 'text-[#4D7C6F]', ring: 'ring-[#4D7C6F]' },
-  { id: 'ochre', name: 'Ochre', hex: '#D98A2B', bg: 'bg-[#D98A2B]/10', text: 'text-[#D98A2B]', ring: 'ring-[#D98A2B]' },
-  { id: 'cobalt', name: 'Cobalt', hex: '#3B6E9C', bg: 'bg-[#3B6E9C]/10', text: 'text-[#3B6E9C]', ring: 'ring-[#3B6E9C]' },
-  { id: 'plum', name: 'Plum', hex: '#7D5683', bg: 'bg-[#7D5683]/10', text: 'text-[#7D5683]', ring: 'ring-[#7D5683]' },
-  { id: 'slate', name: 'Slate', hex: '#525866', bg: 'bg-[#525866]/10', text: 'text-[#525866]', ring: 'ring-[#525866]' },
+  { id: 'terracotta', name: 'Terracotta', hex: 'var(--color-brand)', bg: 'bg-brand/10', text: 'text-brand', ring: 'ring-brand' },
+  { id: 'sage', name: 'Sage', hex: 'var(--color-sage)', bg: 'bg-sage/10', text: 'text-sage', ring: 'ring-sage' },
+  { id: 'ochre', name: 'Ochre', hex: 'var(--color-ochre)', bg: 'bg-ochre/10', text: 'text-ochre', ring: 'ring-ochre' },
+  { id: 'cobalt', name: 'Cobalt', hex: 'var(--color-cobalt)', bg: 'bg-cobalt/10', text: 'text-cobalt', ring: 'ring-cobalt' },
+  { id: 'plum', name: 'Plum', hex: 'var(--color-plum)', bg: 'bg-plum/10', text: 'text-plum', ring: 'ring-plum' },
+  { id: 'slate', name: 'Slate', hex: 'var(--color-slate)', bg: 'bg-slate/10', text: 'text-slate', ring: 'ring-slate' },
 ];
 
 const LIST_ICONS = {
@@ -2974,17 +2974,17 @@ export default function App() {
   // signed-in user explicitly chooses guest mode in a configured build.
   if (import.meta.env.PROD && isLocalMode && !demoMode) {
     return (
-      <main className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-6 font-sans antialiased">
-        <div className="max-w-md w-full bg-white border border-[#E6E2D8] rounded-2xl p-8 shadow-sm">
-          <AlertTriangle className="w-8 h-8 text-[#E05A47] mb-4" />
+      <main className="min-h-screen bg-paper text-ink flex items-center justify-center px-6 font-sans antialiased">
+        <div className="max-w-md w-full bg-white border border-line rounded-2xl p-8 shadow-sm">
+          <AlertTriangle className="w-8 h-8 text-brand mb-4" />
           <h1 className="text-xl font-bold tracking-tight mb-2">Cloud configuration required</h1>
-          <p className="text-sm text-[#5C5954] leading-relaxed mb-4">
+          <p className="text-sm text-ink-muted leading-relaxed mb-4">
             This production build of Loop was released without valid backend
             credentials, so sign-in and data persistence are unavailable.
             {firebaseConfigError ? ` (${firebaseConfigError})` : ''}
           </p>
-          <p className="text-xs text-[#5C5954] leading-relaxed">
-            To deploy Loop, configure the <code className="bg-[#F3F1EC] px-1 rounded">VITE_FIREBASE_CONFIG</code> environment
+          <p className="text-xs text-ink-muted leading-relaxed">
+            To deploy Loop, configure the <code className="bg-sand px-1 rounded">VITE_FIREBASE_CONFIG</code> environment
             variable with valid Firebase web-app credentials and rebuild. See
             the project README for the required configuration keys.
           </p>
@@ -2995,24 +2995,24 @@ export default function App() {
 
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex flex-col md:flex-row font-sans antialiased selection:bg-[#E05A47]/20">
+    <div className="min-h-screen bg-paper text-ink flex flex-col md:flex-row font-sans antialiased selection:bg-brand/20">
       {/* ==================================================================== */}
       {/* DESKTOP SIDEBAR NAVIGATION                                           */}
-      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-[#F3F1EC] border-r border-[#E6E2D8] px-4 py-6 z-20">
+      <aside className="hidden md:flex md:w-64 md:flex-col md:fixed md:inset-y-0 bg-sand border-r border-line px-4 py-6 z-20">
         {/* Brand Header */}
         <div className="px-2 mb-7">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-[#E05A47] flex items-center justify-center text-white shadow-sm shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-brand flex items-center justify-center text-white shadow-sm shrink-0">
                 <RefreshCw className="w-4 h-4 stroke-[2.5]" />
               </div>
-              <span className="text-lg font-bold tracking-tight text-[#1C1B1A] whitespace-nowrap">Loop</span>
+              <span className="text-lg font-bold tracking-tight text-ink whitespace-nowrap">Loop</span>
             </div>
             {user && (
               <button
                 type="button"
                 onClick={() => (demoMode ? exitDemoMode() : signOutUser(auth))}
-                className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-[#5C5954] hover:text-[#1C1B1A] transition-colors shrink-0"
+                className="text-[11px] font-medium px-2 py-1 rounded-lg bg-white/60 hover:bg-white text-ink-muted hover:text-ink transition-colors shrink-0"
                 title={demoMode ? 'Exit demo' : 'Sign out'}
               >
                 {demoMode ? 'Exit demo' : 'Sign out'}
@@ -3022,7 +3022,7 @@ export default function App() {
           {user && !user.isAnonymous && (
             <div className="flex items-center justify-between gap-2 mt-1.5">
               <span
-                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-[#5C5954] max-w-[200px] truncate"
+                className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/70 text-ink-muted max-w-[200px] truncate"
                 title={user.email || currentUserDisplayName}
               >
                 {currentUserDisplayName}
@@ -3038,18 +3038,18 @@ export default function App() {
               setActiveDestination('today');
               setSelectedListId(null);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               activeDestination === 'today'
-                ? 'bg-white text-[#1C1B1A] shadow-xs'
-                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-ink-muted hover:bg-white/60 hover:text-ink'
             }`}
           >
             <span className="flex items-center gap-3">
-              <Sun className={`w-4 h-4 ${activeDestination === 'today' ? 'text-[#E05A47]' : ''}`} />
+              <Sun className={`w-4 h-4 ${activeDestination === 'today' ? 'text-brand' : ''}`} />
               Today
             </span>
             {todayTasks.length + overdueTasks.length > 0 && (
-              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-[#E05A47]/12 text-[#E05A47]">
+              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-brand/12 text-brand">
                 {todayTasks.length + overdueTasks.length}
               </span>
             )}
@@ -3060,17 +3060,17 @@ export default function App() {
               setActiveDestination('lists');
               setSelectedListId(null);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               activeDestination === 'lists'
-                ? 'bg-white text-[#1C1B1A] shadow-xs'
-                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-ink-muted hover:bg-white/60 hover:text-ink'
             }`}
           >
             <span className="flex items-center gap-3">
-              <Layers className={`w-4 h-4 ${activeDestination === 'lists' ? 'text-[#E05A47]' : ''}`} />
+              <Layers className={`w-4 h-4 ${activeDestination === 'lists' ? 'text-brand' : ''}`} />
               My Lists
             </span>
-            <span className="text-xs text-[#7A766F]">{lists.length}</span>
+            <span className="text-xs text-ink-subtle">{lists.length}</span>
           </button>
 
           <button
@@ -3078,24 +3078,24 @@ export default function App() {
               setActiveDestination('store-ops');
               setSelectedListId(null);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               activeDestination === 'store-ops' || activeDestination === 'run-detail'
-                ? 'bg-white text-[#1C1B1A] shadow-xs'
-                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-ink-muted hover:bg-white/60 hover:text-ink'
             }`}
           >
             <span className="flex items-center gap-3">
               <Store
                 className={`w-4 h-4 ${
                   activeDestination === 'store-ops' || activeDestination === 'run-detail'
-                    ? 'text-[#E05A47]'
+                    ? 'text-brand'
                     : ''
                 }`}
               />
               Store Ops
             </span>
             {runs.filter((r) => r.status === 'in_progress').length > 0 && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#3B6E9C]/12 text-[#3B6E9C]">
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-cobalt/12 text-cobalt">
                 {runs.filter((r) => r.status === 'in_progress').length} active
               </span>
             )}
@@ -3106,39 +3106,39 @@ export default function App() {
               setActiveDestination('templates');
               setSelectedListId(null);
             }}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
               activeDestination === 'templates'
-                ? 'bg-white text-[#1C1B1A] shadow-xs'
-                : 'text-[#5C5954] hover:bg-white/60 hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-xs'
+                : 'text-ink-muted hover:bg-white/60 hover:text-ink'
             }`}
           >
             <span className="flex items-center gap-3">
               <Sparkles
-                className={`w-4 h-4 ${activeDestination === 'templates' ? 'text-[#E05A47]' : ''}`}
+                className={`w-4 h-4 ${activeDestination === 'templates' ? 'text-brand' : ''}`}
               />
               Templates
             </span>
-            <span className="text-xs text-[#7A766F]">{activeStoreTemplates.length}</span>
+            <span className="text-xs text-ink-subtle">{activeStoreTemplates.length}</span>
           </button>
         </nav>
 
         {/* Quick Pinned Lists Section */}
         <div className="mt-8 flex-1 overflow-y-auto">
           <div className="flex items-center justify-between px-3 mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
               Lists
             </span>
             <button
               onClick={() => setIsCreateListOpen(true)}
               aria-label="Create new list"
-              className="p-1 rounded-lg text-[#5C5954] hover:bg-white hover:text-[#1C1B1A] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47]"
+              className="p-1 rounded-lg text-ink-muted hover:bg-white hover:text-ink transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <Plus className="w-4 h-4" />
             </button>
           </div>
 
           {lists.length === 0 ? (
-            <p className="px-3 py-2 text-xs text-[#7A766F]">No lists yet. Create one to start.</p>
+            <p className="px-3 py-2 text-xs text-ink-subtle">No lists yet. Create one to start.</p>
           ) : (
             <div className="space-y-1">
               {lists.map((list) => {
@@ -3158,10 +3158,10 @@ export default function App() {
                       setActiveDestination('list-detail');
                       setShowCompletedTasks(false);
                     }}
-                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+                    className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                       isSelected
-                        ? 'bg-white text-[#1C1B1A] font-medium shadow-xs'
-                        : 'text-[#4A4742] hover:bg-white/60'
+                        ? 'bg-white text-ink font-medium shadow-xs'
+                        : 'text-ink-2 hover:bg-white/60'
                     }`}
                   >
                     <span className="flex items-center gap-2.5 truncate">
@@ -3173,7 +3173,7 @@ export default function App() {
                       <span className="truncate">{list.title}</span>
                     </span>
                     {activeCount > 0 && (
-                      <span className="text-xs text-[#7A766F] ml-2">{activeCount}</span>
+                      <span className="text-xs text-ink-subtle ml-2">{activeCount}</span>
                     )}
                   </button>
                 );
@@ -3183,17 +3183,17 @@ export default function App() {
         </div>
 
         {/* Footer Persistence Indicator & Demo Loader */}
-        <div className="pt-4 border-t border-[#E6E2D8] space-y-2">
+        <div className="pt-4 border-t border-line space-y-2">
           {lists.length === 0 && (
             <button
               onClick={handleLoadDemoData}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-white border border-[#E6E2D8] text-[#4A4742] hover:border-[#D0CBC0] transition-colors"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-white border border-line text-ink-2 hover:border-line-hover transition-colors"
             >
-              <Database className="w-3.5 h-3.5 text-[#E05A47]" />
+              <Database className="w-3.5 h-3.5 text-brand" />
               Load sample lists
             </button>
           )}
-          <div className="px-2 flex items-center gap-2 text-[11px] text-[#7A766F]">
+          <div className="px-2 flex items-center gap-2 text-[11px] text-ink-subtle">
             <span
               className={`w-2 h-2 rounded-full ${
                 isLocalMode ? 'bg-amber-500' : 'bg-emerald-600'
@@ -3210,16 +3210,16 @@ export default function App() {
       <main className="flex-1 min-w-0 md:pl-64 pb-24 md:pb-12">
         {/* Local Mode Notice Banner */}
         {demoMode && (
-          <div className="sticky top-0 z-30 bg-[#1C1B1A] text-white px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="sticky top-0 z-30 bg-ink text-white px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
             <span>
-              <strong className="text-[#F3A493]">Demo mode</strong> · Sample store with a real closing → handoff →
+              <strong className="text-brand-tint">Demo mode</strong> · Sample store with a real closing → handoff →
               opening story. Click anything — changes vanish when you leave.
             </span>
             <span className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={exitDemoMode}
-                className="px-3 py-1 rounded-lg bg-[#E05A47] hover:bg-[#c94d3c] font-medium"
+                className="px-3 py-1 rounded-lg bg-brand hover:bg-brand-hover-2 font-medium"
               >
                 Use Loop for my store
               </button>
@@ -3259,10 +3259,10 @@ export default function App() {
         <div className="max-w-3xl mx-auto px-4 sm:px-8 pt-6 sm:pt-10">
           {loadingData ? (
             <div className="space-y-4 animate-pulse">
-              <div className="h-8 w-40 bg-[#EAE6DD] rounded-xl" />
-              <div className="h-4 w-64 bg-[#EAE6DD] rounded-lg" />
-              <div className="h-24 bg-white rounded-2xl border border-[#E6E2D8]" />
-              <div className="h-24 bg-white rounded-2xl border border-[#E6E2D8]" />
+              <div className="h-8 w-40 bg-surface-sunken rounded-xl" />
+              <div className="h-4 w-64 bg-surface-sunken rounded-lg" />
+              <div className="h-24 bg-white rounded-2xl border border-line" />
+              <div className="h-24 bg-white rounded-2xl border border-line" />
             </div>
           ) : (
             <>
@@ -3323,11 +3323,11 @@ export default function App() {
               )}
 
               {activeDestination === 'list-detail' && !activeList && (
-                <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center">
-                  <p className="text-[#5C5954] mb-4">This list could not be found.</p>
+                <div className="bg-white rounded-2xl border border-line p-8 text-center">
+                  <p className="text-ink-muted mb-4">This list could not be found.</p>
                   <button
                     onClick={() => setActiveDestination('lists')}
-                    className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-sm font-medium"
+                    className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium"
                   >
                     Back to My Lists
                   </button>
@@ -3428,11 +3428,11 @@ export default function App() {
               )}
 
               {activeDestination === 'run-detail' && !activeRun && (
-                <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center">
-                  <p className="text-[#5C5954] mb-4">This checklist run could not be found.</p>
+                <div className="bg-white rounded-2xl border border-line p-8 text-center">
+                  <p className="text-ink-muted mb-4">This checklist run could not be found.</p>
                   <button
                     onClick={() => setActiveDestination('store-ops')}
-                    className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-sm font-medium"
+                    className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium"
                   >
                     Back to Store Ops
                   </button>
@@ -3448,7 +3448,7 @@ export default function App() {
       {/* ==================================================================== */}
       <nav
         aria-label="Mobile navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-[#E6E2D8] px-1 py-1.5 flex items-center justify-around z-30"
+        className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-line px-1 py-1.5 flex items-center justify-around z-30"
       >
         <button
           onClick={() => {
@@ -3456,7 +3456,7 @@ export default function App() {
             setSelectedListId(null);
           }}
           className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
-            activeDestination === 'today' ? 'text-[#E05A47]' : 'text-[#5C5954]'
+            activeDestination === 'today' ? 'text-brand' : 'text-ink-muted'
           }`}
         >
           <Sun className="w-5 h-5 mb-0.5" />
@@ -3470,8 +3470,8 @@ export default function App() {
           }}
           className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
             activeDestination === 'lists' || activeDestination === 'list-detail'
-              ? 'text-[#E05A47]'
-              : 'text-[#5C5954]'
+              ? 'text-brand'
+              : 'text-ink-muted'
           }`}
         >
           <Layers className="w-5 h-5 mb-0.5" />
@@ -3481,7 +3481,7 @@ export default function App() {
         <button
           onClick={() => setIsCreateListOpen(true)}
           aria-label="New List"
-          className="flex items-center justify-center w-10 h-10 rounded-2xl bg-[#E05A47] text-white shadow-sm active:scale-95 transition-transform"
+          className="flex items-center justify-center w-10 h-10 rounded-2xl bg-brand text-white shadow-sm active:scale-95 transition-transform"
         >
           <Plus className="w-5 h-5" />
         </button>
@@ -3493,8 +3493,8 @@ export default function App() {
           }}
           className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
             activeDestination === 'store-ops' || activeDestination === 'run-detail'
-              ? 'text-[#E05A47]'
-              : 'text-[#5C5954]'
+              ? 'text-brand'
+              : 'text-ink-muted'
           }`}
         >
           <Store className="w-5 h-5 mb-0.5" />
@@ -3507,7 +3507,7 @@ export default function App() {
             setSelectedListId(null);
           }}
           className={`flex flex-col items-center justify-center py-1.5 px-2.5 rounded-xl text-[11px] font-medium ${
-            activeDestination === 'templates' ? 'text-[#E05A47]' : 'text-[#5C5954]'
+            activeDestination === 'templates' ? 'text-brand' : 'text-ink-muted'
           }`}
         >
           <Sparkles className="w-5 h-5 mb-0.5" />
@@ -3599,7 +3599,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:min-w-[320px] max-w-md z-50 bg-[#1C1B1A] text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3"
+          className="fixed bottom-20 md:bottom-6 right-4 left-4 md:left-auto md:min-w-[320px] max-w-md z-50 bg-ink text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3"
         >
           <span className="text-sm font-medium leading-snug">{toast.message}</span>
           <div className="flex items-center gap-2 shrink-0">
@@ -3623,7 +3623,7 @@ export default function App() {
                   setToast(null);
                   fn();
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#E05A47] hover:bg-[#c94b39] text-xs font-semibold text-white transition-colors"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-brand hover:bg-brand-hover text-xs font-semibold text-white transition-colors"
               >
                 Retry
               </button>
@@ -3682,8 +3682,8 @@ function TemplatesPlaceholderView({
   return (
     <div className="space-y-8 min-w-0">
       <header>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">Templates</h1>
-        <p className="text-sm text-[#5C5954] mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">Templates</h1>
+        <p className="text-sm text-ink-muted mt-1">
           Store checklists for each location, plus personal routines.
         </p>
       </header>
@@ -3691,7 +3691,7 @@ function TemplatesPlaceholderView({
       <section className="space-y-3 min-w-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex flex-wrap items-center gap-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
               Store checklists
             </h2>
             {stores.length > 1 && onSelectStore ? (
@@ -3699,7 +3699,7 @@ function TemplatesPlaceholderView({
                 aria-label="Templates for store"
                 value={activeStore?.id || ''}
                 onChange={(e) => onSelectStore(e.target.value)}
-                className="max-w-full min-w-0 truncate rounded-lg bg-white border border-[#E6E2D8] px-2 py-1 text-xs font-semibold text-[#1C1B1A]"
+                className="max-w-full min-w-0 truncate rounded-lg bg-white border border-line px-2 py-1 text-xs font-semibold text-ink"
               >
                 {stores.map((st) => (
                   <option key={st.id} value={st.id}>
@@ -3708,25 +3708,25 @@ function TemplatesPlaceholderView({
                 ))}
               </select>
             ) : activeStore ? (
-              <span className="text-xs font-semibold text-[#1C1B1A] truncate">· {activeStore.name}</span>
+              <span className="text-xs font-semibold text-ink truncate">· {activeStore.name}</span>
             ) : null}
           </div>
           {canEditTemplates && activeStore && onNewCustomTemplate && (
             <button
               onClick={onNewCustomTemplate}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-white text-xs font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-ink hover:bg-ink-hover text-white text-xs font-semibold"
             >
               <Plus className="w-3.5 h-3.5" /> Add custom checklist
             </button>
           )}
         </div>
         {!canEditTemplates && activeStore && (
-          <p className="text-[11px] text-[#7A766F]">
+          <p className="text-[11px] text-ink-subtle">
             Owners and managers can edit checklists. You can preview and start them.
           </p>
         )}
         {!activeStore && (
-          <p className="text-xs text-[#7A766F]">Add or join a store to see its checklists.</p>
+          <p className="text-xs text-ink-subtle">Add or join a store to see its checklists.</p>
         )}
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -3738,20 +3738,20 @@ function TemplatesPlaceholderView({
               <div
                 key={tpl.id}
                 data-testid={`template-card-${tpl.id}`}
-                className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs min-w-0"
+                className="bg-white rounded-2xl border border-line p-5 flex flex-col justify-between gap-4 shadow-2xs min-w-0"
               >
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-cobalt">
                       {kind === 'opening' ? 'Opening check-in' : kind === 'closing' ? 'Closing wrap-up' : 'Custom checklist'}
                     </span>
-                    <span className="text-[11px] text-[#7A766F]">v{tpl.version}</span>
+                    <span className="text-[11px] text-ink-subtle">v{tpl.version}</span>
                   </div>
-                  <h3 className="text-base font-bold text-[#1C1B1A] break-words">{tpl.title}</h3>
+                  <h3 className="text-base font-bold text-ink break-words">{tpl.title}</h3>
                   {tpl.description && (
-                    <p className="text-xs text-[#5C5954] leading-relaxed">{tpl.description}</p>
+                    <p className="text-xs text-ink-muted leading-relaxed">{tpl.description}</p>
                   )}
-                  <p className="text-[11px] text-[#7A766F] pt-1">
+                  <p className="text-[11px] text-ink-subtle pt-1">
                     {tpl.sections.length} sections · {totalItems} checks · {blockingCount} blocking
                     {tpl.updated_by_name && !tpl.is_starter ? ` · edited by ${tpl.updated_by_name}` : ''}
                   </p>
@@ -3760,14 +3760,14 @@ function TemplatesPlaceholderView({
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     onClick={() => setPreviewTpl(tpl)}
-                    className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                    className="px-3 py-2 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink transition-colors"
                   >
                     Preview
                   </button>
                   {canEditTemplates && onEditTemplate && (
                     <button
                       onClick={() => onEditTemplate(tpl)}
-                      className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                      className="px-3 py-2 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink transition-colors"
                     >
                       Edit
                     </button>
@@ -3775,7 +3775,7 @@ function TemplatesPlaceholderView({
                   {canEditTemplates && onDuplicateTemplate && (
                     <button
                       onClick={() => onDuplicateTemplate(tpl)}
-                      className="px-3 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] transition-colors"
+                      className="px-3 py-2 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink transition-colors"
                     >
                       Duplicate
                     </button>
@@ -3787,14 +3787,14 @@ function TemplatesPlaceholderView({
                           setConfirmDeleteId(null);
                           onDeleteTemplate(tpl);
                         }}
-                        className="px-3 py-2 rounded-xl bg-red-50 text-[#B3261E] text-xs font-semibold"
+                        className="px-3 py-2 rounded-xl bg-red-50 text-danger text-xs font-semibold"
                       >
                         Confirm delete
                       </button>
                     ) : (
                       <button
                         onClick={() => setConfirmDeleteId(tpl.id)}
-                        className="px-3 py-2 rounded-xl text-[#B3261E] hover:bg-red-50 text-xs font-semibold"
+                        className="px-3 py-2 rounded-xl text-danger hover:bg-red-50 text-xs font-semibold"
                       >
                         Delete
                       </button>
@@ -3802,7 +3802,7 @@ function TemplatesPlaceholderView({
                   )}
                   <button
                     onClick={() => onStartRun(tpl.id)}
-                    className="flex-1 min-w-[8rem] px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+                    className="flex-1 min-w-[8rem] px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
                   >
                     {templateStartLabel(tpl)}
                   </button>
@@ -3816,10 +3816,10 @@ function TemplatesPlaceholderView({
       {/* Personal Life Templates (Phase 3: active) */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
             Personal Life & Projects
           </h2>
-          <span className="text-[11px] px-2 py-0.5 rounded-full bg-[#F3F1EC] text-[#5C5954]">
+          <span className="text-[11px] px-2 py-0.5 rounded-full bg-sand text-ink-muted">
             Creates a real list
           </span>
         </div>
@@ -3828,18 +3828,18 @@ function TemplatesPlaceholderView({
           {STARTER_PERSONAL_TEMPLATES.map((tpl) => (
             <div
               key={tpl.id}
-              className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex items-center justify-between gap-3"
+              className="bg-white rounded-2xl border border-line p-4 flex items-center justify-between gap-3"
             >
               <div className="min-w-0">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
                   {tpl.category}
                 </span>
-                <h3 className="text-sm font-semibold text-[#1C1B1A] mt-0.5">{tpl.title}</h3>
-                <p className="text-xs text-[#7A766F] mt-0.5">{tpl.tasks.length} starter tasks</p>
+                <h3 className="text-sm font-semibold text-ink mt-0.5">{tpl.title}</h3>
+                <p className="text-xs text-ink-subtle mt-0.5">{tpl.tasks.length} starter tasks</p>
               </div>
               <button
                 onClick={() => onUseTemplate(tpl)}
-                className="shrink-0 px-3 py-1.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+                className="shrink-0 px-3 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
               >
                 Use template
               </button>
@@ -3848,22 +3848,22 @@ function TemplatesPlaceholderView({
         </div>
       </section>
 
-      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-wrap items-center justify-between gap-4">
-        <p className="text-sm text-[#5C5954]">
+      <div className="bg-white rounded-2xl border border-line p-5 flex flex-wrap items-center justify-between gap-4">
+        <p className="text-sm text-ink-muted">
           Need a personal checklist right away? Create a custom list or load sample data.
         </p>
         <div className="flex items-center gap-2.5">
           {!hasLists && (
             <button
               onClick={onLoadDemoData}
-              className="px-3.5 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+              className="px-3.5 py-2 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink"
             >
               Load sample lists
             </button>
           )}
           <button
             onClick={onOpenCreateList}
-            className="px-3.5 py-2 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-xs font-semibold text-white"
+            className="px-3.5 py-2 rounded-xl bg-ink hover:bg-ink-hover text-xs font-semibold text-white"
           >
             Create personal list
           </button>
@@ -3880,19 +3880,19 @@ function TemplatesPlaceholderView({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="bg-white w-full max-w-lg max-h-[85vh] rounded-3xl border border-[#E6E2D8] shadow-xl flex flex-col overflow-hidden"
+            className="bg-white w-full max-w-lg max-h-[85vh] rounded-3xl border border-line shadow-xl flex flex-col overflow-hidden"
           >
-            <div className="p-5 border-b border-[#E6E2D8] flex items-center justify-between">
+            <div className="p-5 border-b border-line flex items-center justify-between">
               <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-cobalt">
                   Template Preview · v{previewTpl.version}
                 </span>
-                <h3 className="text-lg font-bold text-[#1C1B1A]">{previewTpl.title}</h3>
+                <h3 className="text-lg font-bold text-ink">{previewTpl.title}</h3>
               </div>
               <button
                 onClick={() => setPreviewTpl(null)}
                 aria-label="Close preview"
-                className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+                className="p-1.5 rounded-xl text-ink-subtle hover:bg-sand"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -3901,15 +3901,15 @@ function TemplatesPlaceholderView({
             <div className="p-5 overflow-y-auto space-y-4">
               {previewTpl.sections.map((sec) => (
                 <div key={sec.id} className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-[#5C5954]">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
                     {sec.title}
                   </h4>
-                  <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] divide-y divide-[#EAE6DD]">
+                  <div className="bg-paper rounded-xl border border-line divide-y divide-surface-sunken">
                     {sec.items.map((item) => (
                       <div key={item.id} className="p-3 space-y-1">
-                        <p className="text-xs font-medium text-[#1C1B1A]">{item.title}</p>
+                        <p className="text-xs font-medium text-ink">{item.title}</p>
                         <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-medium">
-                          <span className="px-1.5 py-0.5 rounded bg-white border border-[#E6E2D8] text-[#5C5954]">
+                          <span className="px-1.5 py-0.5 rounded bg-white border border-line text-ink-muted">
                             {item.response_type === 'yes_no'
                               ? 'Yes / No'
                               : item.response_type === 'number'
@@ -3929,7 +3929,7 @@ function TemplatesPlaceholderView({
                             </span>
                           )}
                           {item.allow_na && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954]">
+                            <span className="px-1.5 py-0.5 rounded bg-sand text-ink-muted">
                               N/A allowed
                             </span>
                           )}
@@ -3941,10 +3941,10 @@ function TemplatesPlaceholderView({
               ))}
             </div>
 
-            <div className="p-4 border-t border-[#E6E2D8] bg-[#FAF9F6] flex items-center justify-end gap-2">
+            <div className="p-4 border-t border-line bg-paper flex items-center justify-end gap-2">
               <button
                 onClick={() => setPreviewTpl(null)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-[#5C5954] hover:bg-[#E6E2D8]"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:bg-line"
               >
                 Close
               </button>
@@ -3954,7 +3954,7 @@ function TemplatesPlaceholderView({
                   setPreviewTpl(null);
                   onStartRun(id);
                 }}
-                className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-xs font-semibold hover:bg-[#c94b39]"
+                className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover"
               >
                 {templateStartLabel(previewTpl)}
               </button>
@@ -4068,11 +4068,11 @@ function StoreOpsHomeView({
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">
               Store Operations
             </h1>
           </div>
-          <p className="text-sm text-[#5C5954] mt-1">
+          <p className="text-sm text-ink-muted mt-1">
             Structured opening check-ins, closing wrap-ups, and shift readiness.
           </p>
         </div>
@@ -4080,15 +4080,15 @@ function StoreOpsHomeView({
         {/* DEMO-ONLY role switcher: grants nothing in production. Real role comes
             from the server-side membership record (read-only display in cloud mode). */}
         {isDemo && (
-        <div className="inline-flex items-center gap-1.5 bg-[#F3F1EC] p-1 rounded-xl border border-[#E6E2D8] self-start">
-          <span className="text-[11px] font-medium text-[#7A766F] pl-2 pr-1">Demo Role:</span>
+        <div className="inline-flex items-center gap-1.5 bg-sand p-1 rounded-xl border border-line self-start">
+          <span className="text-[11px] font-medium text-ink-subtle pl-2 pr-1">Demo Role:</span>
           <button
             type="button"
             onClick={() => onChangeRole('manager')}
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
               activeRole === 'manager'
-                ? 'bg-white text-[#1C1B1A] shadow-2xs'
-                : 'text-[#5C5954] hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-2xs'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Manager
@@ -4098,8 +4098,8 @@ function StoreOpsHomeView({
             onClick={() => onChangeRole('team_member')}
             className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
               activeRole === 'team_member'
-                ? 'bg-white text-[#1C1B1A] shadow-2xs'
-                : 'text-[#5C5954] hover:text-[#1C1B1A]'
+                ? 'bg-white text-ink shadow-2xs'
+                : 'text-ink-muted hover:text-ink'
             }`}
           >
             Team Member
@@ -4107,25 +4107,25 @@ function StoreOpsHomeView({
         </div>
         )}
         {!isDemo && (
-          <div className="inline-flex items-center gap-1.5 bg-[#F3F1EC] px-3 py-1.5 rounded-xl border border-[#E6E2D8] self-start">
-            <span className="text-[11px] font-medium text-[#7A766F]">Your role:</span>
-            <span className="text-[11px] font-semibold text-[#1C1B1A] capitalize">{myRoleLabel}</span>
+          <div className="inline-flex items-center gap-1.5 bg-sand px-3 py-1.5 rounded-xl border border-line self-start">
+            <span className="text-[11px] font-medium text-ink-subtle">Your role:</span>
+            <span className="text-[11px] font-semibold text-ink capitalize">{myRoleLabel}</span>
           </div>
         )}
       </header>
 
       {/* Invite teammate (production, owner/manager only) */}
       {canInvite && (
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 space-y-3">
+        <div className="bg-white rounded-2xl border border-line p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-medium text-[#1C1B1A]">Team</p>
-              <p className="text-xs text-[#7A766F]">Generate a one-time invite code. It expires in 7 days.</p>
+              <p className="text-sm font-medium text-ink">Team</p>
+              <p className="text-xs text-ink-subtle">Generate a one-time invite code. It expires in 7 days.</p>
             </div>
             <div className="flex items-center gap-2">
               {invitePanelCode && (
                 <code
-                  className="text-xs font-mono bg-[#F3F1EC] border border-[#E6E2D8] rounded-lg px-2.5 py-1.5 text-[#1C1B1A] break-all max-w-[220px]"
+                  className="text-xs font-mono bg-sand border border-line rounded-lg px-2.5 py-1.5 text-ink break-all max-w-[220px]"
                   title="One-time invite code"
                 >
                   {invitePanelCode}
@@ -4134,7 +4134,7 @@ function StoreOpsHomeView({
               <button
                 type="button"
                 onClick={() => (invitePanelCode ? onClearInvitePanel() : onCreateInvite('team'))}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3B6E9C] hover:bg-[#33628d] text-white text-xs font-medium transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cobalt hover:bg-cobalt-hover text-white text-xs font-medium transition-colors"
               >
                 <Users className="w-3.5 h-3.5" />
                 {invitePanelCode ? 'Hide code' : 'Invite teammate'}
@@ -4142,14 +4142,14 @@ function StoreOpsHomeView({
             </div>
           </div>
           {storeMembers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#F0EDE6]">
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line-faint">
               {storeMembers.map((m: any) => (
                 <span
                   key={m.uid}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#E6E2D8] text-[#1C1B1A]"
+                  className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-paper border border-line text-ink"
                 >
                   <span>{formatMemberLabel(m.uid, memberLookup, currentUserUid, currentUserName)}</span>
-                  <span className="text-[10px] text-[#7A766F] capitalize">
+                  <span className="text-[10px] text-ink-subtle capitalize">
                     {m.role === 'team' ? 'Team member' : m.role}
                   </span>
                 </span>
@@ -4163,9 +4163,9 @@ function StoreOpsHomeView({
       {!isDemo && (
         <form
           onSubmit={handleJoinSubmit}
-          className="bg-[#F3F1EC] rounded-2xl border border-[#E6E2D8] p-4 flex flex-wrap items-center gap-2"
+          className="bg-sand rounded-2xl border border-line p-4 flex flex-wrap items-center gap-2"
         >
-          <label htmlFor="join-code" className="text-xs font-medium text-[#5C5954]">
+          <label htmlFor="join-code" className="text-xs font-medium text-ink-muted">
             Have an invite code?
           </label>
           <input
@@ -4174,11 +4174,11 @@ function StoreOpsHomeView({
             value={joinCodeInput}
             onChange={(e) => setJoinCodeInput(e.target.value)}
             placeholder="Paste invite code"
-            className="flex-1 min-w-[200px] rounded-lg border border-[#CFC9BC] px-3 py-1.5 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47]"
+            className="flex-1 min-w-[200px] rounded-lg border border-line-strong px-3 py-1.5 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           />
           <button
             type="submit"
-            className="px-3 py-1.5 rounded-lg bg-white border border-[#CFC9BC] hover:bg-white/70 text-xs font-medium text-[#1C1B1A] transition-colors"
+            className="px-3 py-1.5 rounded-lg bg-white border border-line-strong hover:bg-white/70 text-xs font-medium text-ink transition-colors"
           >
             Join store
           </button>
@@ -4190,13 +4190,13 @@ function StoreOpsHomeView({
 
       {/* Empty Store Onboarding State */}
       {stores.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#3B6E9C]/10 text-[#3B6E9C] flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-2xl border border-line p-8 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-cobalt/10 text-cobalt flex items-center justify-center mx-auto">
             <Building2 className="w-6 h-6" />
           </div>
           <div className="max-w-md mx-auto space-y-1.5">
-            <h2 className="text-base font-semibold text-[#1C1B1A]">Set up a store location</h2>
-            <p className="text-sm text-[#5C5954]">
+            <h2 className="text-base font-semibold text-ink">Set up a store location</h2>
+            <p className="text-sm text-ink-muted">
               Store operations are separate from your personal lists. Load the isolated demo store
               workspace or create a store to start an opening or closing run.
             </p>
@@ -4204,14 +4204,14 @@ function StoreOpsHomeView({
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               onClick={onLoadStoreDemo}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors"
             >
               <Database className="w-4 h-4" />
               Load demo store workspace
             </button>
             <button
               onClick={() => setShowAddStore(true)}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-sand hover:bg-surface-hover text-ink text-sm font-medium transition-colors"
             >
               <Plus className="w-4 h-4" />
               Add store location
@@ -4221,9 +4221,9 @@ function StoreOpsHomeView({
       ) : (
         <>
           {/* Store Selector & Operational Date Bar */}
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+          <div className="bg-white rounded-2xl border border-line p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-xl bg-[#3B6E9C]/10 text-[#3B6E9C] flex items-center justify-center shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-cobalt/10 text-cobalt flex items-center justify-center shrink-0">
                 <Store className="w-5 h-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -4233,7 +4233,7 @@ function StoreOpsHomeView({
                       aria-label="Select active store"
                       value={activeStore?.id || ''}
                       onChange={(e) => onSelectStore(e.target.value)}
-                      className="max-w-full min-w-0 truncate text-base font-bold text-[#1C1B1A] bg-[#FAF9F6] px-2.5 py-1 rounded-lg border border-[#E6E2D8] focus:border-[#E05A47] focus:outline-none"
+                      className="max-w-full min-w-0 truncate text-base font-bold text-ink bg-paper px-2.5 py-1 rounded-lg border border-line focus:border-brand focus:outline-none"
                     >
                       {stores.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -4242,13 +4242,13 @@ function StoreOpsHomeView({
                       ))}
                     </select>
                   ) : (
-                    <h2 className="text-base font-bold text-[#1C1B1A] truncate">{activeStore?.name}</h2>
+                    <h2 className="text-base font-bold text-ink truncate">{activeStore?.name}</h2>
                   )}
-                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-[#F3F1EC] text-[#5C5954] shrink-0">
+                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-sand text-ink-muted shrink-0">
                     {activeStore?.timezone}
                   </span>
                 </div>
-                <p className="text-xs text-[#5C5954] mt-0.5">
+                <p className="text-xs text-ink-muted mt-0.5">
                   Operational Date: <strong>{formatOperationalDateDisplay(storeOpDate)}</strong> (
                   {storeOpDate})
                 </p>
@@ -4259,7 +4259,7 @@ function StoreOpsHomeView({
               <button
                 type="button"
                 onClick={() => setShowAddStore((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A] self-start sm:self-auto"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink self-start sm:self-auto"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Add location
@@ -4296,21 +4296,21 @@ function StoreOpsHomeView({
 
           {/* Custom checklists (e.g. a mid-day check) */}
           {customTemplates.length > 0 && (
-            <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#EAE6DD]">
-              <h3 className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+            <div className="bg-white rounded-2xl border border-line divide-y divide-surface-sunken">
+              <h3 className="px-4 py-3 text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Other checklists
               </h3>
               {customTemplates.map((tpl: StoreTemplate) => (
                 <div key={tpl.id} className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 min-w-0">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[#1C1B1A] break-words">{tpl.title}</p>
-                    <p className="text-[11px] text-[#7A766F]">
+                    <p className="text-sm font-semibold text-ink break-words">{tpl.title}</p>
+                    <p className="text-[11px] text-ink-subtle">
                       v{tpl.version} · {countTemplateItems(tpl)} checks
                     </p>
                   </div>
                   <button
                     onClick={() => onStartRun(tpl.id)}
-                    className="shrink-0 px-3.5 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold"
+                    className="shrink-0 px-3.5 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
                   >
                     {templateStartLabel(tpl)}
                   </button>
@@ -4322,27 +4322,27 @@ function StoreOpsHomeView({
           {/* Manager / Shift Attention Summary Bar */}
           {openStoreIssues.length > 0 && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5">
+              <div className="bg-white rounded-xl border border-line px-3.5 py-2.5">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-red-700">
                   Blocking Opening
                 </span>
-                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                <p className="text-lg font-bold text-ink mt-0.5">
                   {openStoreIssues.filter((i) => i.blocking).length}
                 </p>
               </div>
-              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5">
+              <div className="bg-white rounded-xl border border-line px-3.5 py-2.5">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-amber-800">
                   Awaiting Ack
                 </span>
-                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                <p className="text-lg font-bold text-ink mt-0.5">
                   {openStoreIssues.filter((i) => !i.acknowledged_by).length}
                 </p>
               </div>
-              <div className="bg-white rounded-xl border border-[#E6E2D8] px-3.5 py-2.5 col-span-2 sm:col-span-1">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#5C5954]">
+              <div className="bg-white rounded-xl border border-line px-3.5 py-2.5 col-span-2 sm:col-span-1">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                   Unowned Issues
                 </span>
-                <p className="text-lg font-bold text-[#1C1B1A] mt-0.5">
+                <p className="text-lg font-bold text-ink mt-0.5">
                   {openStoreIssues.filter((i) => !(i.owner_name || i.assignee_name)).length}
                 </p>
               </div>
@@ -4353,7 +4353,7 @@ function StoreOpsHomeView({
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                   From Previous Shift & Open Issues ({openStoreIssues.length})
                 </h2>
                 {openStoreIssues.some((i) => !i.acknowledged_by) && (
@@ -4366,7 +4366,7 @@ function StoreOpsHomeView({
               <button
                 type="button"
                 onClick={() => setShowNewIssueForm((v) => !v)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#E05A47] hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-brand hover:underline"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Report problem
@@ -4395,7 +4395,7 @@ function StoreOpsHomeView({
                   setManualIssueHandoff(true);
                   setShowNewIssueForm(false);
                 }}
-                className="bg-white rounded-2xl border border-[#E6E2D8] p-4 space-y-3 shadow-2xs"
+                className="bg-white rounded-2xl border border-line p-4 space-y-3 shadow-2xs"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <input
@@ -4404,14 +4404,14 @@ function StoreOpsHomeView({
                     value={manualIssueTitle}
                     onChange={(e) => setManualIssueTitle(e.target.value)}
                     placeholder="Short issue title (e.g., Receipt printer disconnects)..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs font-medium text-ink focus:border-brand focus:outline-none"
                   />
                   <input
                     type="text"
                     value={manualIssueOwner}
                     onChange={(e) => setManualIssueOwner(e.target.value)}
                     placeholder="Follow-up owner (e.g., Alex Rivera)..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -4420,24 +4420,24 @@ function StoreOpsHomeView({
                     value={manualIssueDetails}
                     onChange={(e) => setManualIssueDetails(e.target.value)}
                     placeholder="What happened? (optional details)"
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none"
                   />
                   <input
                     type="text"
                     value={manualIssueWorkaround}
                     onChange={(e) => setManualIssueWorkaround(e.target.value)}
                     placeholder="Temporary workaround (e.g., Use register 2)..."
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-[#5C5954]">
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-ink-muted">
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
                         checked={manualIssueHandoff}
                         onChange={(e) => setManualIssueHandoff(e.target.checked)}
-                        className="rounded border-[#CFC9BC] text-[#E05A47]"
+                        className="rounded border-line-strong text-brand"
                       />
                       <span>Carry into next opening</span>
                     </label>
@@ -4446,7 +4446,7 @@ function StoreOpsHomeView({
                         type="checkbox"
                         checked={manualIssueBlocking}
                         onChange={(e) => setManualIssueBlocking(e.target.checked)}
-                        className="rounded border-[#CFC9BC] text-red-600"
+                        className="rounded border-line-strong text-red-600"
                       />
                       <span>Blocks next opening</span>
                     </label>
@@ -4456,13 +4456,13 @@ function StoreOpsHomeView({
                     <button
                       type="button"
                       onClick={() => setShowNewIssueForm(false)}
-                      className="px-3 py-1.5 text-xs text-[#5C5954]"
+                      className="px-3 py-1.5 text-xs text-ink-muted"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="px-3.5 py-1.5 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold"
+                      className="px-3.5 py-1.5 rounded-xl bg-ink text-white text-xs font-semibold"
                     >
                       Save issue
                     </button>
@@ -4472,7 +4472,7 @@ function StoreOpsHomeView({
             )}
 
             {openStoreIssues.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 text-center text-xs text-[#7A766F]">
+              <div className="bg-white rounded-2xl border border-line p-5 text-center text-xs text-ink-subtle">
                 No unresolved store issues or pending shift handoffs for {activeStore?.name}.
               </div>
             ) : (
@@ -4503,7 +4503,7 @@ function StoreOpsHomeView({
                 <button
                   type="button"
                   onClick={() => setShowResolvedIssues((v) => !v)}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5C5954] hover:text-[#1C1B1A]"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink"
                 >
                   {showResolvedIssues ? (
                     <ChevronDown className="w-3.5 h-3.5" />
@@ -4540,18 +4540,18 @@ function StoreOpsHomeView({
           {/* Recent & Active Checklist Runs for this Store */}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954]">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 Checklist Runs ({storeRuns.length})
               </h2>
             </div>
 
             {storeRuns.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-[#E6E2D8] p-6 text-center text-sm text-[#7A766F]">
+              <div className="bg-white rounded-2xl border border-line p-6 text-center text-sm text-ink-subtle">
                 No runs started yet for {activeStore?.name}. Use{' '}
                 <strong>Start opening</strong> or <strong>Start closing</strong> above.
               </div>
             ) : (
-              <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F0EDE6] overflow-hidden">
+              <div className="bg-white rounded-2xl border border-line divide-y divide-line-faint overflow-hidden">
                 {storeRuns.map((run) => {
                   const evalResult = evaluateChecklistRun(run);
                   const isSubmitted = run.status === 'submitted';
@@ -4561,17 +4561,17 @@ function StoreOpsHomeView({
                     <button
                       key={run.id}
                       onClick={() => onOpenRun(run.id)}
-                      className="w-full text-left px-4 py-3.5 hover:bg-[#FAF9F6] transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                      className="w-full text-left px-4 py-3.5 hover:bg-paper transition-colors flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
                     >
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-semibold text-[#1C1B1A]">
+                          <span className="text-sm font-semibold text-ink">
                             {run.template_snapshot?.title ||
                               runChecklistLabel(run)}
                           </span>
-                          <span className="text-xs text-[#7A766F]">· {run.shift_label}</span>
+                          <span className="text-xs text-ink-subtle">· {run.shift_label}</span>
                         </div>
-                        <p className="text-xs text-[#5C5954]">
+                        <p className="text-xs text-ink-muted">
                           {formatOperationalDateDisplay(run.operational_date)} · Started by{' '}
                           {run.started_by_name ||
                             formatMemberLabel(
@@ -4584,7 +4584,7 @@ function StoreOpsHomeView({
                       </div>
 
                       <div className="flex items-center gap-2.5 shrink-0">
-                        <span className="text-xs font-medium text-[#5C5954]">
+                        <span className="text-xs font-medium text-ink-muted">
                           {evalResult.answeredItems}/{evalResult.totalItems} answered
                         </span>
                         {isSubmitted && displayOutcome ? (
@@ -4597,7 +4597,7 @@ function StoreOpsHomeView({
                             In progress
                           </span>
                         )}
-                        <ChevronRight className="w-4 h-4 text-[#9A958C]" />
+                        <ChevronRight className="w-4 h-4 text-ink-faint" />
                       </div>
                     </button>
                   );
@@ -4612,14 +4612,14 @@ function StoreOpsHomeView({
       {showAddStore && (
         <form
           onSubmit={handleAddStoreSubmit}
-          className="bg-white rounded-2xl border border-[#E6E2D8] p-5 space-y-4 shadow-sm"
+          className="bg-white rounded-2xl border border-line p-5 space-y-4 shadow-sm"
         >
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#1C1B1A]">Add Store Location</h3>
+            <h3 className="text-sm font-bold text-ink">Add Store Location</h3>
             <button
               type="button"
               onClick={() => setShowAddStore(false)}
-              className="text-xs text-[#7A766F] hover:text-[#1C1B1A]"
+              className="text-xs text-ink-subtle hover:text-ink"
             >
               Cancel
             </button>
@@ -4631,20 +4631,20 @@ function StoreOpsHomeView({
               value={newStoreName}
               onChange={(e) => setNewStoreName(e.target.value)}
               placeholder="Store name (e.g., Midtown)"
-              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+              className="px-3 py-2 rounded-xl bg-paper border border-line text-sm focus:border-brand focus:outline-none"
             />
             <input
               type="text"
               value={newStoreCode}
               onChange={(e) => setNewStoreCode(e.target.value)}
               placeholder="Code (e.g., STR-03)"
-              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+              className="px-3 py-2 rounded-xl bg-paper border border-line text-sm focus:border-brand focus:outline-none"
             />
             <select
               value={newStoreTz}
               onChange={(e) => setNewStoreTz(e.target.value)}
               aria-label="Store timezone"
-              className="px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm focus:border-[#E05A47] focus:outline-none"
+              className="px-3 py-2 rounded-xl bg-paper border border-line text-sm focus:border-brand focus:outline-none"
             >
               <option value="America/New_York">Eastern (America/New_York)</option>
               <option value="America/Chicago">Central (America/Chicago)</option>
@@ -4655,7 +4655,7 @@ function StoreOpsHomeView({
           <div className="flex justify-end">
             <button
               type="submit"
-              className="px-4 py-2 rounded-xl bg-[#E05A47] text-white text-xs font-semibold hover:bg-[#c94b39]"
+              className="px-4 py-2 rounded-xl bg-brand text-white text-xs font-semibold hover:bg-brand-hover"
             >
               Create Store
             </button>
@@ -4680,14 +4680,14 @@ function OperationalStatusCard({
   const isSubmitted = run?.status === 'submitted';
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 flex flex-col justify-between gap-4 shadow-2xs">
+    <div className="bg-white rounded-2xl border border-line p-5 flex flex-col justify-between gap-4 shadow-2xs">
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
             Today’s {type === 'opening' ? 'Opening' : 'Closing'}
           </span>
           {!run ? (
-            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-[#F3F1EC] text-[#5C5954]">
+            <span className="text-xs font-medium px-2.5 py-0.5 rounded-full bg-sand text-ink-muted">
               Not started
             </span>
           ) : isSubmitted && run.outcome ? (
@@ -4699,8 +4699,8 @@ function OperationalStatusCard({
           )}
         </div>
 
-        <h3 className="text-lg font-bold text-[#1C1B1A]">{title}</h3>
-        <p className="text-xs text-[#5C5954] leading-relaxed">{subtitle}</p>
+        <h3 className="text-lg font-bold text-ink">{title}</h3>
+        <p className="text-xs text-ink-muted leading-relaxed">{subtitle}</p>
 
         {handoffCount > 0 && (
           <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
@@ -4718,7 +4718,7 @@ function OperationalStatusCard({
                 {evalResult.unresolvedBlocking.length === 1 ? '' : 's'} flagged
               </p>
             )}
-            <p className="text-[11px] text-[#7A766F]">
+            <p className="text-[11px] text-ink-subtle">
               {isSubmitted
                 ? `Submitted by ${run.submitted_by_name}`
                 : `Started by ${run.started_by_name}`}
@@ -4732,13 +4732,13 @@ function OperationalStatusCard({
           <>
             <button
               onClick={() => onOpenRun(run.id)}
-              className="flex-1 px-4 py-2.5 rounded-xl bg-[#1C1B1A] hover:bg-[#33312F] text-white text-xs font-semibold transition-colors"
+              className="flex-1 px-4 py-2.5 rounded-xl bg-ink hover:bg-ink-hover text-white text-xs font-semibold transition-colors"
             >
               {isSubmitted ? 'View submitted run' : 'Resume checklist'}
             </button>
             <button
               onClick={onStart}
-              className="px-3 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#5C5954]"
+              className="px-3 py-2.5 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink-muted"
               title="Start an additional shift run"
             >
               New shift
@@ -4747,7 +4747,7 @@ function OperationalStatusCard({
         ) : (
           <button
             onClick={onStart}
-            className="w-full px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors"
+            className="w-full px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors"
           >
             {type === 'opening' ? 'Start opening' : 'Start closing'}
           </button>
@@ -4765,7 +4765,7 @@ function OutcomeBadge({ label, tone }) {
       ? 'bg-amber-50 text-amber-800 border-amber-200'
       : tone === 'danger'
       ? 'bg-red-50 text-red-700 border-red-200'
-      : 'bg-[#F3F1EC] text-[#5C5954] border-[#E6E2D8]';
+      : 'bg-sand text-ink-muted border-line';
 
   return (
     <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${styles}`}>
@@ -4840,10 +4840,10 @@ function StoreIssueCard({
     <div
       className={`rounded-2xl border p-4 space-y-3 shadow-2xs transition-colors ${
         isResolved
-          ? 'bg-[#FAF9F6] border-[#E6E2D8]'
+          ? 'bg-paper border-line'
           : issue.blocking
           ? 'bg-white border-red-200'
-          : 'bg-white border-[#E6E2D8]'
+          : 'bg-white border-line'
       }`}
     >
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2.5">
@@ -4868,15 +4868,15 @@ function StoreIssueCard({
             )}
 
             {issue.flagged_for_next_opening && !isResolved && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F3F1EC] text-[#1C1B1A]">
-                <ArrowRightLeft className="w-3 h-3 text-[#E05A47]" />
+              <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-sand text-ink">
+                <ArrowRightLeft className="w-3 h-3 text-brand" />
                 From previous shift
               </span>
             )}
 
             {!isResolved &&
               (isAcknowledged ? (
-                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-[#3B6E9C]/10 text-[#3B6E9C]">
+                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-cobalt/10 text-cobalt">
                   <CheckCheck className="w-3 h-3" />
                   Seen by {acknowledgedByDisplay}
                 </span>
@@ -4887,22 +4887,22 @@ function StoreIssueCard({
               ))}
           </div>
 
-          <h3 className="text-sm font-bold text-[#1C1B1A]">{issue.title}</h3>
+          <h3 className="text-sm font-bold text-ink">{issue.title}</h3>
           {issue.description && issue.description !== issue.title && (
-            <p className="text-xs text-[#5C5954]">{issue.description}</p>
+            <p className="text-xs text-ink-muted">{issue.description}</p>
           )}
 
           {/* Workaround & Follow-up Owner */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs pt-0.5">
             {issue.workaround && (
-              <span className="inline-flex items-center gap-1 font-medium text-[#3B6E9C] bg-[#3B6E9C]/8 px-2 py-0.5 rounded-md">
+              <span className="inline-flex items-center gap-1 font-medium text-cobalt bg-cobalt/8 px-2 py-0.5 rounded-md">
                 <strong>Workaround:</strong> {issue.workaround}
               </span>
             )}
-            <span className="text-[#5C5954]">
+            <span className="text-ink-muted">
               <strong>Owner:</strong>{' '}
               {ownerDisplay ? (
-                <span className="text-[#1C1B1A] font-semibold">{ownerDisplay}</span>
+                <span className="text-ink font-semibold">{ownerDisplay}</span>
               ) : (
                 <span className="text-amber-800 font-medium">Unassigned</span>
               )}
@@ -4915,7 +4915,7 @@ function StoreIssueCard({
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#7A766F] pt-0.5">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-subtle pt-0.5">
             <span>
               {issue.source_run_label ? (
                 <>
@@ -4933,7 +4933,7 @@ function StoreIssueCard({
                     key={lr.id}
                     type="button"
                     onClick={() => onOpenRun(lr.id)}
-                    className="underline font-medium text-[#3B6E9C] hover:text-[#1C1B1A]"
+                    className="underline font-medium text-cobalt hover:text-ink"
                   >
                     {runShortLabel(lr)} ({lr.operational_date})
                   </button>
@@ -4965,7 +4965,7 @@ function StoreIssueCard({
                     setWorkaroundDraft(issue.workaround || '');
                     setShowAssignInput((v) => !v);
                   }}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+                  className="px-2.5 py-1.5 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink"
                 >
                   {ownerDisplay ? 'Edit owner / workaround' : 'Assign owner'}
                 </button>
@@ -4973,7 +4973,7 @@ function StoreIssueCard({
               <button
                 type="button"
                 onClick={() => setShowUpdateInput((v) => !v)}
-                className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+                className="px-2.5 py-1.5 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink"
               >
                 Add update
               </button>
@@ -4981,7 +4981,7 @@ function StoreIssueCard({
                 <button
                   type="button"
                   onClick={() => setShowResolveInput((v) => !v)}
-                  className="px-2.5 py-1.5 rounded-xl bg-[#4D7C6F] hover:bg-[#3f675c] text-white text-xs font-semibold transition-colors"
+                  className="px-2.5 py-1.5 rounded-xl bg-sage hover:bg-sage-hover text-white text-xs font-semibold transition-colors"
                 >
                   Resolve
                 </button>
@@ -4992,7 +4992,7 @@ function StoreIssueCard({
             <button
               type="button"
               onClick={() => setShowReopenInput((v) => !v)}
-              className="px-2.5 py-1.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+              className="px-2.5 py-1.5 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink"
             >
               Reopen issue
             </button>
@@ -5002,7 +5002,7 @@ function StoreIssueCard({
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="px-2 py-1.5 rounded-xl text-xs font-medium text-[#5C5954] hover:bg-[#F3F1EC]"
+              className="px-2 py-1.5 rounded-xl text-xs font-medium text-ink-muted hover:bg-sand"
             >
               {showHistory ? 'Hide history' : `History (${(issue.updates || []).length})`}
             </button>
@@ -5012,13 +5012,13 @@ function StoreIssueCard({
 
       {/* Expandable Shift Update & Reopen History */}
       {showHistory && (
-        <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 space-y-1.5 text-xs">
-          <p className="font-semibold text-[#5C5954] text-[11px] uppercase tracking-wider">
+        <div className="bg-paper rounded-xl border border-line p-3 space-y-1.5 text-xs">
+          <p className="font-semibold text-ink-muted text-[11px] uppercase tracking-wider">
             Issue Continuity Log
           </p>
           {(issue.updates || []).map((upd) => (
-            <div key={upd.id} className="text-[#4A4742]">
-              <span className="font-semibold text-[#1C1B1A]">{upd.author_name}:</span> {upd.text}
+            <div key={upd.id} className="text-ink-2">
+              <span className="font-semibold text-ink">{upd.author_name}:</span> {upd.text}
             </div>
           ))}
           {(issue.reopen_history || []).map((re, idx) => (
@@ -5037,11 +5037,11 @@ function StoreIssueCard({
             onAssign(assigneeDraft, workaroundDraft);
             setShowAssignInput(false);
           }}
-          className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 space-y-2"
+          className="bg-paper rounded-xl border border-line p-3 space-y-2"
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+              <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                 Follow-up Owner
               </label>
               <input
@@ -5049,11 +5049,11 @@ function StoreIssueCard({
                 value={assigneeDraft}
                 onChange={(e) => setAssigneeDraft(e.target.value)}
                 placeholder="e.g., Alex Rivera"
-                className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-lg bg-white border border-line text-xs focus:border-brand focus:outline-none"
               />
             </div>
             <div>
-              <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+              <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                 Temporary Workaround
               </label>
               <input
@@ -5061,7 +5061,7 @@ function StoreIssueCard({
                 value={workaroundDraft}
                 onChange={(e) => setWorkaroundDraft(e.target.value)}
                 placeholder="e.g., Use register 2"
-                className="w-full px-3 py-1.5 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+                className="w-full px-3 py-1.5 rounded-lg bg-white border border-line text-xs focus:border-brand focus:outline-none"
               />
             </div>
           </div>
@@ -5069,13 +5069,13 @@ function StoreIssueCard({
             <button
               type="button"
               onClick={() => setShowAssignInput(false)}
-              className="px-2.5 py-1 text-xs text-[#5C5954]"
+              className="px-2.5 py-1 text-xs text-ink-muted"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-3 py-1 rounded-lg bg-[#1C1B1A] text-white text-xs font-semibold"
+              className="px-3 py-1 rounded-lg bg-ink text-white text-xs font-semibold"
             >
               Save
             </button>
@@ -5100,12 +5100,12 @@ function StoreIssueCard({
             value={updateText}
             onChange={(e) => setUpdateText(e.target.value)}
             placeholder="Concise shift update (no passwords or sensitive codes)..."
-            className="flex-1 px-3 py-1.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+            className="flex-1 px-3 py-1.5 rounded-xl bg-paper border border-line text-xs focus:border-brand focus:outline-none"
           />
           <button
             type="submit"
             disabled={!updateText.trim()}
-            className="px-3 py-1.5 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold disabled:opacity-40"
+            className="px-3 py-1.5 rounded-xl bg-ink text-white text-xs font-semibold disabled:opacity-40"
           >
             Post
           </button>
@@ -5138,13 +5138,13 @@ function StoreIssueCard({
             <button
               type="button"
               onClick={() => setShowResolveInput(false)}
-              className="px-2.5 py-1 text-xs text-[#5C5954]"
+              className="px-2.5 py-1 text-xs text-ink-muted"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-3 py-1 rounded-lg bg-[#4D7C6F] text-white text-xs font-semibold"
+              className="px-3 py-1 rounded-lg bg-sage text-white text-xs font-semibold"
             >
               Confirm resolution
             </button>
@@ -5179,7 +5179,7 @@ function StoreIssueCard({
             <button
               type="button"
               onClick={() => setShowReopenInput(false)}
-              className="px-2.5 py-1 text-xs text-[#5C5954]"
+              className="px-2.5 py-1 text-xs text-ink-muted"
             >
               Cancel
             </button>
@@ -5270,13 +5270,13 @@ function StartChecklistRunModal({
       aria-modal="true"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 p-0 sm:p-4"
     >
-      <div className="bg-white w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+      <div className="bg-white w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-line p-6 shadow-xl space-y-5">
         <div className="flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-cobalt">
               Store Operations
             </span>
-            <h2 className="text-lg font-bold text-[#1C1B1A]">
+            <h2 className="text-lg font-bold text-ink">
               {type === 'opening'
                 ? 'Start Store Opening'
                 : type === 'closing'
@@ -5287,7 +5287,7 @@ function StartChecklistRunModal({
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+            className="p-1.5 rounded-xl text-ink-subtle hover:bg-sand"
           >
             <X className="w-5 h-5" />
           </button>
@@ -5295,11 +5295,11 @@ function StartChecklistRunModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">Store</label>
+            <label className="block text-xs font-semibold text-ink-muted mb-1.5">Store</label>
             <select
               value={storeId}
               onChange={(e) => setStoreId(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm font-medium text-ink focus:border-brand focus:outline-none"
             >
               {stores.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -5311,7 +5311,7 @@ function StartChecklistRunModal({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Operational Date
               </label>
               <input
@@ -5322,12 +5322,12 @@ function StartChecklistRunModal({
                   setOperationalDate(e.target.value);
                   setConfirmDuplicate(false);
                 }}
-                className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs font-medium text-ink focus:border-brand focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+              <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                 Shift Label
               </label>
               <input
@@ -5336,20 +5336,20 @@ function StartChecklistRunModal({
                 value={shiftLabel}
                 onChange={(e) => setShiftLabel(e.target.value)}
                 placeholder="e.g., Morning Opening"
-                className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs font-medium text-ink focus:border-brand focus:outline-none"
               />
             </div>
           </div>
 
           {/* Unresolved Handoff Issues Preview before starting */}
           {storeHandoffIssues.length > 0 && (
-            <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-2xl p-3.5 space-y-2">
-              <p className="text-xs font-semibold text-[#1C1B1A] flex items-center gap-1.5">
-                <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+            <div className="bg-paper border border-line rounded-2xl p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-ink flex items-center gap-1.5">
+                <ArrowRightLeft className="w-3.5 h-3.5 text-brand" />
                 {storeHandoffIssues.length} unresolved store issue
                 {storeHandoffIssues.length === 1 ? '' : 's'} active
               </p>
-              <ul className="space-y-1 text-xs text-[#5C5954]">
+              <ul className="space-y-1 text-xs text-ink-muted">
                 {storeHandoffIssues.slice(0, 3).map((iss) => (
                   <li key={iss.id} className="truncate">
                     • {iss.title}
@@ -5378,7 +5378,7 @@ function StartChecklistRunModal({
                     type="button"
                     key={mr.id}
                     onClick={() => onResume(mr.id)}
-                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-xs font-semibold text-[#1C1B1A]"
+                    className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-amber-200 hover:border-amber-400 text-xs font-semibold text-ink"
                   >
                     <span>
                       Resume: {mr.shift_label} ({mr.status === 'submitted' ? 'Submitted' : 'In progress'})
@@ -5393,7 +5393,7 @@ function StartChecklistRunModal({
                   type="checkbox"
                   checked={confirmDuplicate}
                   onChange={(e) => setConfirmDuplicate(e.target.checked)}
-                  className="rounded border-amber-400 text-[#E05A47] focus:ring-[#E05A47]"
+                  className="rounded border-amber-400 text-brand focus:ring-brand"
                 />
                 <span>Create an additional {runNoun} run for a separate shift</span>
               </label>
@@ -5404,14 +5404,14 @@ function StartChecklistRunModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5C5954] hover:bg-[#F3F1EC]"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-ink-muted hover:bg-sand"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={matchingRuns.length > 0 && !confirmDuplicate}
-              className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-40 text-white text-xs font-semibold transition-colors"
             >
               {matchingRuns.length > 0
                 ? 'Start additional run'
@@ -5485,7 +5485,7 @@ function ChecklistRunDetailView({
       <div className="flex items-center justify-between gap-2">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C5954] hover:text-[#1C1B1A] py-1 px-2 -ml-2 rounded-lg"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink py-1 px-2 -ml-2 rounded-lg"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Store Ops</span>
@@ -5493,12 +5493,12 @@ function ChecklistRunDetailView({
 
         {isDemo && (
           <div className="flex items-center gap-2">
-            <div className="inline-flex items-center gap-1 bg-[#F3F1EC] p-0.5 rounded-xl border border-[#E6E2D8]">
+            <div className="inline-flex items-center gap-1 bg-sand p-0.5 rounded-xl border border-line">
               <button
                 type="button"
                 onClick={() => onChangeRole('manager')}
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold ${
-                  activeRole === 'manager' ? 'bg-white text-[#1C1B1A] shadow-2xs' : 'text-[#5C5954]'
+                  activeRole === 'manager' ? 'bg-white text-ink shadow-2xs' : 'text-ink-muted'
                 }`}
               >
                 Manager
@@ -5508,8 +5508,8 @@ function ChecklistRunDetailView({
                 onClick={() => onChangeRole('team_member')}
                 className={`px-2 py-1 rounded-lg text-[11px] font-semibold ${
                   activeRole === 'team_member'
-                    ? 'bg-white text-[#1C1B1A] shadow-2xs'
-                    : 'text-[#5C5954]'
+                    ? 'bg-white text-ink shadow-2xs'
+                    : 'text-ink-muted'
                 }`}
               >
                 Team Member
@@ -5520,23 +5520,23 @@ function ChecklistRunDetailView({
       </div>
 
       {/* Run Header & Live Outcome Card */}
-      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-2xl border border-line p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div>
-            <div className="flex flex-wrap items-center gap-2 text-xs text-[#5C5954] mb-1">
-              <span className="font-semibold text-[#3B6E9C]">{run.store_name}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted mb-1">
+              <span className="font-semibold text-cobalt">{run.store_name}</span>
               <span>·</span>
               <span>{formatOperationalDateDisplay(run.operational_date)}</span>
               <span>·</span>
               <span>{run.shift_label}</span>
-              <span className="text-[11px] px-1.5 py-0.2 rounded bg-[#F3F1EC] text-[#7A766F]">
+              <span className="text-[11px] px-1.5 py-0.2 rounded bg-sand text-ink-subtle">
                 Snapshot v{run.template_version || 1}
               </span>
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold text-[#1C1B1A]">
+            <h1 className="text-xl sm:text-2xl font-bold text-ink">
               {run.template_snapshot?.title || 'Checklist Run'}
             </h1>
-            <p className="text-xs text-[#7A766F] mt-1">
+            <p className="text-xs text-ink-subtle mt-1">
               Started by{' '}
               {run.started_by_name ||
                 formatMemberLabel(
@@ -5551,7 +5551,7 @@ function ChecklistRunDetailView({
 
           <div className="flex flex-col items-start sm:items-end gap-1.5">
             {isSubmitted ? (
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-[#1C1B1A] text-white">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1 rounded-full bg-ink text-white">
                 <Lock className="w-3 h-3" />
                 Submitted (Read-only)
               </span>
@@ -5649,9 +5649,9 @@ function ChecklistRunDetailView({
                         className="bg-white/80 rounded-lg px-3 py-2 border border-black/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5"
                       >
                         <div>
-                          <span className="font-semibold text-[#1C1B1A]">{snap.title}</span>
+                          <span className="font-semibold text-ink">{snap.title}</span>
                           {snap.workaround_at_submission && (
-                            <span className="text-[#5C5954] ml-2">
+                            <span className="text-ink-muted ml-2">
                               (Workaround: {snap.workaround_at_submission})
                             </span>
                           )}
@@ -5664,7 +5664,7 @@ function ChecklistRunDetailView({
                             className={`px-2 py-0.5 rounded font-semibold ${
                               isNowResolved
                                 ? 'bg-emerald-100 text-emerald-900'
-                                : 'bg-[#F3F1EC] text-[#5C5954]'
+                                : 'bg-sand text-ink-muted'
                             }`}
                           >
                             Current status:{' '}
@@ -5695,10 +5695,10 @@ function ChecklistRunDetailView({
 
         {/* Reopen History Audit Trail (if ever reopened) */}
         {run.reopen_history && run.reopen_history.length > 0 && (
-          <div className="bg-[#FAF9F6] rounded-xl border border-[#E6E2D8] p-3 text-xs space-y-1">
-            <p className="font-semibold text-[#5C5954]">Reopen History</p>
+          <div className="bg-paper rounded-xl border border-line p-3 text-xs space-y-1">
+            <p className="font-semibold text-ink-muted">Reopen History</p>
             {run.reopen_history.map((entry, i) => (
-              <p key={i} className="text-[#7A766F]">
+              <p key={i} className="text-ink-subtle">
                 Reopened by <strong>{entry.reopened_by_name}</strong>: “{entry.reason}”
               </p>
             ))}
@@ -5711,10 +5711,10 @@ function ChecklistRunDetailView({
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
             <h2 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-              <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+              <ArrowRightLeft className="w-3.5 h-3.5 text-brand" />
               From the Previous Shift ({activeStoreIssues.length})
             </h2>
-            <span className="text-[11px] text-[#7A766F]">
+            <span className="text-[11px] text-ink-subtle">
               Acknowledge means “I have seen this” — it does not mark the issue fixed
             </span>
           </div>
@@ -5745,11 +5745,11 @@ function ChecklistRunDetailView({
       <div className="space-y-6">
         {sections.map((section) => (
           <section key={section.id} className="space-y-2.5">
-            <h2 className="text-xs font-bold uppercase tracking-wider text-[#5C5954] px-1">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-ink-muted px-1">
               {section.title}
             </h2>
 
-            <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F0EDE6] overflow-hidden shadow-2xs">
+            <div className="bg-white rounded-2xl border border-line divide-y divide-line-faint overflow-hidden shadow-2xs">
               {(section.items || []).map((item) => {
                 const resp = run.responses?.[item.id] || {};
                 const unfavorable = isItemResponseUnfavorable(item, resp);
@@ -5761,11 +5761,11 @@ function ChecklistRunDetailView({
                     {/* Item Title & Badges */}
                     <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-2">
                       <div className="space-y-1">
-                        <p className="text-sm font-semibold text-[#1C1B1A] leading-snug">
+                        <p className="text-sm font-semibold text-ink leading-snug">
                           {item.title}
                         </p>
                         {item.instructions && (
-                          <p className="text-xs text-[#7A766F]">{item.instructions}</p>
+                          <p className="text-xs text-ink-subtle">{item.instructions}</p>
                         )}
                       </div>
 
@@ -5775,7 +5775,7 @@ function ChecklistRunDetailView({
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
                               isMissingRequired
                                 ? 'bg-amber-50 text-amber-800 border-amber-200'
-                                : 'bg-[#F3F1EC] text-[#5C5954] border-transparent'
+                                : 'bg-sand text-ink-muted border-transparent'
                             }`}
                           >
                             Required
@@ -5786,7 +5786,7 @@ function ChecklistRunDetailView({
                             className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
                               unfavorable
                                 ? 'bg-red-50 text-red-700 border-red-200'
-                                : 'bg-[#F3F1EC] text-[#5C5954] border-transparent'
+                                : 'bg-sand text-ink-muted border-transparent'
                             }`}
                           >
                             Blocking
@@ -5814,8 +5814,8 @@ function ChecklistRunDetailView({
                           }
                           className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
                             resp.answered && resp.value === true
-                              ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
-                              : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                              ? 'bg-sage border-sage text-white'
+                              : 'bg-paper border-line text-ink hover:border-line-strong'
                           }`}
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -5837,8 +5837,8 @@ function ChecklistRunDetailView({
                             }
                             className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
                               resp.answered && resp.value === 'yes'
-                                ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
-                                : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                                ? 'bg-sage border-sage text-white'
+                                : 'bg-paper border-line text-ink hover:border-line-strong'
                             }`}
                           >
                             Working / Yes
@@ -5856,7 +5856,7 @@ function ChecklistRunDetailView({
                             className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
                               resp.answered && resp.value === 'no'
                                 ? 'bg-red-600 border-red-600 text-white'
-                                : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#1C1B1A] hover:border-[#CFC9BC]'
+                                : 'bg-paper border-line text-ink hover:border-line-strong'
                             }`}
                           >
                             Problem / No
@@ -5874,8 +5874,8 @@ function ChecklistRunDetailView({
                               }
                               className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors disabled:opacity-60 ${
                                 resp.answered && resp.value === 'na'
-                                  ? 'bg-[#525866] border-[#525866] text-white'
-                                  : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                                  ? 'bg-slate border-slate text-white'
+                                  : 'bg-paper border-line text-ink-muted hover:border-line-strong'
                               }`}
                             >
                               Not applicable
@@ -5903,10 +5903,10 @@ function ChecklistRunDetailView({
                                 });
                               }
                             }}
-                            className="w-36 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs font-semibold text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-60"
+                            className="w-36 px-3 py-2 rounded-xl bg-paper border border-line text-xs font-semibold text-ink focus:border-brand focus:outline-none disabled:opacity-60"
                           />
                           {typeof item.min_acceptable === 'number' && (
-                            <span className="text-[11px] text-[#7A766F]">
+                            <span className="text-[11px] text-ink-subtle">
                               Target: ≥ {item.min_acceptable}
                             </span>
                           )}
@@ -5926,7 +5926,7 @@ function ChecklistRunDetailView({
                               value: val,
                             });
                           }}
-                          className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-60"
+                          className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-60"
                         />
                       )}
 
@@ -5943,7 +5943,7 @@ function ChecklistRunDetailView({
                                 flagged_for_next_opening: run.type === 'closing',
                               })
                             }
-                            className="text-xs font-medium text-[#7A766F] hover:text-[#E05A47] px-2 py-1"
+                            className="text-xs font-medium text-ink-subtle hover:text-brand px-2 py-1"
                           >
                             + Report problem
                           </button>
@@ -5977,13 +5977,13 @@ function ChecklistRunDetailView({
                         className={`rounded-xl p-3.5 border space-y-3 ${
                           unfavorable || resp.blocks_opening
                             ? 'bg-red-50/60 border-red-200'
-                            : 'bg-[#FAF9F6] border-[#E6E2D8]'
+                            : 'bg-paper border-line'
                         }`}
                       >
                         {/* Step 4 Support: Link to an existing store issue or create a separate issue */}
                         {storeIssues.length > 0 && !isSubmitted && (
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-black/10">
-                            <label className="text-[11px] font-semibold text-[#5C5954]">
+                            <label className="text-[11px] font-semibold text-ink-muted">
                               Continuity — Link to existing store issue or create separate:
                             </label>
                             <select
@@ -6006,7 +6006,7 @@ function ChecklistRunDetailView({
                                   onUpdateResponse(item.id, { linked_issue_id: null });
                                 }
                               }}
-                              className="px-2.5 py-1 rounded-lg bg-white border border-[#E6E2D8] text-xs font-medium text-[#1C1B1A]"
+                              className="px-2.5 py-1 rounded-lg bg-white border border-line text-xs font-medium text-ink"
                             >
                               <option value="">+ Create a separate issue</option>
                               {storeIssues.map((iss) => (
@@ -6025,7 +6025,7 @@ function ChecklistRunDetailView({
                             const linked = storeIssues.find((i) => i.id === resp.linked_issue_id);
                             if (!linked) return null;
                             return (
-                              <div className="bg-white rounded-lg px-3 py-2 border border-[#E6E2D8] flex flex-wrap items-center justify-between gap-2 text-xs">
+                              <div className="bg-white rounded-lg px-3 py-2 border border-line flex flex-wrap items-center justify-between gap-2 text-xs">
                                 <span>
                                   Linked to continuous issue: <strong>{linked.title}</strong>
                                   {linked.workaround && ` · Workaround: ${linked.workaround}`}
@@ -6060,7 +6060,7 @@ function ChecklistRunDetailView({
                         {/* Progressive Fields: Title, Details, Workaround, Owner */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                            <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                               Short issue title
                             </label>
                             <input
@@ -6071,11 +6071,11 @@ function ChecklistRunDetailView({
                                 onUpdateResponse(item.id, { issue_title: e.target.value })
                               }
                               placeholder="e.g., Receipt printer disconnects"
-                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-line text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-70"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                            <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                               Temporary workaround
                             </label>
                             <input
@@ -6086,14 +6086,14 @@ function ChecklistRunDetailView({
                                 onUpdateResponse(item.id, { workaround: e.target.value })
                               }
                               placeholder="e.g., Use register 2"
-                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-line text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-70"
                             />
                           </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                            <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                               What happened? (Details)
                             </label>
                             <input
@@ -6104,11 +6104,11 @@ function ChecklistRunDetailView({
                                 onUpdateResponse(item.id, { issue_note: e.target.value })
                               }
                               placeholder="e.g., Register 1 loses connection intermittently..."
-                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-line text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-70"
                             />
                           </div>
                           <div>
-                            <label className="block text-[11px] font-semibold text-[#5C5954] mb-1">
+                            <label className="block text-[11px] font-semibold text-ink-muted mb-1">
                               Follow-up owner (if known)
                             </label>
                             <input
@@ -6119,7 +6119,7 @@ function ChecklistRunDetailView({
                                 onUpdateResponse(item.id, { owner_name: e.target.value })
                               }
                               placeholder="e.g., Alex Rivera"
-                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none disabled:opacity-70"
+                              className="w-full bg-white px-3 py-1.5 rounded-lg border border-line text-xs text-ink focus:border-brand focus:outline-none disabled:opacity-70"
                             />
                           </div>
                         </div>
@@ -6127,7 +6127,7 @@ function ChecklistRunDetailView({
                         {/* Toggles: Carry into next opening & Blocks opening */}
                         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                           <div className="flex flex-wrap items-center gap-4">
-                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#1C1B1A] cursor-pointer">
+                            <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink cursor-pointer">
                               <input
                                 type="checkbox"
                                 disabled={isSubmitted}
@@ -6137,7 +6137,7 @@ function ChecklistRunDetailView({
                                     flagged_for_next_opening: e.target.checked,
                                   })
                                 }
-                                className="rounded border-[#CFC9BC] text-[#E05A47] focus:ring-[#E05A47]"
+                                className="rounded border-line-strong text-brand focus:ring-brand"
                               />
                               <span>Carry into next opening</span>
                             </label>
@@ -6152,7 +6152,7 @@ function ChecklistRunDetailView({
                                     blocks_opening: e.target.checked,
                                   })
                                 }
-                                className="rounded border-[#CFC9BC] text-red-600 focus:ring-red-600"
+                                className="rounded border-line-strong text-red-600 focus:ring-red-600"
                               />
                               <span>Blocks opening</span>
                             </label>
@@ -6173,7 +6173,7 @@ function ChecklistRunDetailView({
                                   blocks_opening: false,
                                 })
                               }
-                              className="text-[11px] text-[#7A766F] hover:text-red-600"
+                              className="text-[11px] text-ink-subtle hover:text-red-600"
                             >
                               Dismiss problem form
                             </button>
@@ -6202,7 +6202,7 @@ function ChecklistRunDetailView({
                               setWaivingItemId(null);
                               setWaiverReason('');
                             }}
-                            className="px-2.5 py-1 text-xs text-[#5C5954]"
+                            className="px-2.5 py-1 text-xs text-ink-muted"
                           >
                             Cancel
                           </button>
@@ -6220,7 +6220,7 @@ function ChecklistRunDetailView({
 
                     {/* Attribution line */}
                     {(resp.answered || isWaived) && (resp.updated_by_name || resp.updated_by) && (
-                      <p className="text-[11px] text-[#9A958C]">
+                      <p className="text-[11px] text-ink-faint">
                         Answered by{' '}
                         {resp.updated_by_name && !memberLookup[resp.updated_by_name]
                           ? resp.updated_by_name
@@ -6241,25 +6241,25 @@ function ChecklistRunDetailView({
       </div>
 
       {/* Submission / Reopen Footer Card */}
-      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 shadow-sm space-y-4">
+      <div className="bg-white rounded-2xl border border-line p-5 shadow-sm space-y-4">
         {!isSubmitted ? (
           <>
             <div className="space-y-1">
-              <h3 className="text-sm font-bold text-[#1C1B1A]">
+              <h3 className="text-sm font-bold text-ink">
                 {run.type === 'opening'
                   ? 'Opening Summary & Sign-Off'
                   : run.type === 'closing'
                   ? 'Closing Handoff & Sign-Off'
                   : 'Checklist Sign-Off'}
               </h3>
-              <p className="text-xs text-[#5C5954]">{evaluation.outcomeReason}</p>
+              <p className="text-xs text-ink-muted">{evaluation.outcomeReason}</p>
             </div>
 
             {/* Closing Handoff Summary Preview */}
             {run.type === 'closing' && (
-              <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-xl p-3 space-y-1.5 text-xs">
-                <p className="font-semibold text-[#1C1B1A] flex items-center gap-1.5">
-                  <ArrowRightLeft className="w-3.5 h-3.5 text-[#E05A47]" />
+              <div className="bg-paper border border-line rounded-xl p-3 space-y-1.5 text-xs">
+                <p className="font-semibold text-ink flex items-center gap-1.5">
+                  <ArrowRightLeft className="w-3.5 h-3.5 text-brand" />
                   Issues queued for next opening shift
                 </p>
                 {(() => {
@@ -6282,14 +6282,14 @@ function ChecklistRunDetailView({
                   });
                   if (flaggedItems.length === 0) {
                     return (
-                      <p className="text-[#7A766F]">
+                      <p className="text-ink-subtle">
                         No items marked for next opening. Toggle “Mark issue for next opening
                         handoff” on any flagged item above to carry it over.
                       </p>
                     );
                   }
                   return (
-                    <ul className="list-disc pl-4 text-[#4A4742] space-y-0.5">
+                    <ul className="list-disc pl-4 text-ink-2 space-y-0.5">
                       {flaggedItems.map((txt, idx) => (
                         <li key={idx}>{txt}</li>
                       ))}
@@ -6314,14 +6314,14 @@ function ChecklistRunDetailView({
             )}
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
-              <span className="text-xs text-[#7A766F]">
+              <span className="text-xs text-ink-subtle">
                 Once submitted, responses lock to preserve shift history.
               </span>
               <button
                 type="button"
                 disabled={!evaluation.canSubmit}
                 onClick={onSubmitRun}
-                className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold transition-colors"
+                className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-40 text-white text-xs font-semibold transition-colors"
               >
                 {run.type === 'opening'
                   ? `Submit opening (${evaluation.outcomeLabel})`
@@ -6335,10 +6335,10 @@ function ChecklistRunDetailView({
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <p className="text-sm font-bold text-[#1C1B1A]">
+                <p className="text-sm font-bold text-ink">
                   Submitted as “{run.outcome?.label || evaluation.outcomeLabel}”
                 </p>
-                <p className="text-xs text-[#7A766F]">
+                <p className="text-xs text-ink-subtle">
                   Submitted by{' '}
                   {run.submitted_by_name ||
                     formatMemberLabel(
@@ -6355,7 +6355,7 @@ function ChecklistRunDetailView({
                 <button
                   type="button"
                   onClick={() => setShowReopenBox(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-xs font-semibold text-[#1C1B1A]"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sand hover:bg-surface-hover text-xs font-semibold text-ink"
                 >
                   <Unlock className="w-3.5 h-3.5" />
                   Reopen as Manager
@@ -6364,8 +6364,8 @@ function ChecklistRunDetailView({
             </div>
 
             {showReopenBox && (
-              <div className="bg-[#FAF9F6] border border-[#E6E2D8] rounded-xl p-3.5 space-y-2.5">
-                <label className="block text-xs font-semibold text-[#1C1B1A]">
+              <div className="bg-paper border border-line rounded-xl p-3.5 space-y-2.5">
+                <label className="block text-xs font-semibold text-ink">
                   Reason for reopening (recorded in run history)
                 </label>
                 <input
@@ -6373,7 +6373,7 @@ function ChecklistRunDetailView({
                   value={reopenReason}
                   onChange={(e) => setReopenReason(e.target.value)}
                   placeholder="e.g., POS terminal came back online after reboot..."
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-[#E6E2D8] text-xs focus:border-[#E05A47] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-lg bg-white border border-line text-xs focus:border-brand focus:outline-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
@@ -6382,7 +6382,7 @@ function ChecklistRunDetailView({
                       setShowReopenBox(false);
                       setReopenReason('');
                     }}
-                    className="px-3 py-1.5 text-xs text-[#5C5954]"
+                    className="px-3 py-1.5 text-xs text-ink-muted"
                   >
                     Cancel
                   </button>
@@ -6394,7 +6394,7 @@ function ChecklistRunDetailView({
                       setShowReopenBox(false);
                       setReopenReason('');
                     }}
-                    className="px-3.5 py-1.5 rounded-lg bg-[#1C1B1A] text-white text-xs font-semibold disabled:opacity-40"
+                    className="px-3.5 py-1.5 rounded-lg bg-ink text-white text-xs font-semibold disabled:opacity-40"
                   >
                     Confirm reopen
                   </button>
@@ -6442,7 +6442,7 @@ function TaskQuickAddInput({ placeholder, onAdd }) {
 
   return (
     <form onSubmit={handleSubmit} className="flex items-center gap-2">
-      <div className="w-8 h-8 rounded-xl bg-[#FAF9F6] flex items-center justify-center text-[#9A958C] shrink-0">
+      <div className="w-8 h-8 rounded-xl bg-paper flex items-center justify-center text-ink-faint shrink-0">
         <Plus className="w-4 h-4" />
       </div>
       <input
@@ -6452,12 +6452,12 @@ function TaskQuickAddInput({ placeholder, onAdd }) {
         onPaste={handlePaste}
         placeholder={placeholder}
         aria-label="New task title"
-        className="flex-1 bg-transparent text-sm text-[#1C1B1A] placeholder-[#9A958C] py-2 focus:outline-none"
+        className="flex-1 bg-transparent text-sm text-ink placeholder-ink-faint py-2 focus:outline-none"
       />
       {value.trim().length > 0 && (
         <button
           type="submit"
-          className="px-3.5 py-1.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold transition-colors shrink-0"
+          className="px-3.5 py-1.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold transition-colors shrink-0"
         >
           Add
         </button>
@@ -6474,7 +6474,7 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
   const dueInfo = formatTaskDueLabel(task);
 
   return (
-    <div className="group flex items-center gap-3 px-4 py-3.5 hover:bg-[#FAF9F6]/80 transition-colors">
+    <div className="group flex items-center gap-3 px-4 py-3.5 hover:bg-paper/80 transition-colors">
       {/* Tactile Animated Checkbox */}
       <button
         type="button"
@@ -6482,10 +6482,10 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
         aria-checked={isCompleted}
         aria-label={isCompleted ? `Reopen "${task.title}"` : `Complete "${task.title}"`}
         onClick={onToggle}
-        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] ${
+        className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
           isCompleted
-            ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white scale-95'
-            : 'border-[#CFC9BC] hover:border-[#E05A47] bg-white'
+            ? 'bg-sage border-sage text-white scale-95'
+            : 'border-line-strong hover:border-brand bg-white'
         }`}
       >
         <Check
@@ -6504,19 +6504,19 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
         <div className="min-w-0 flex items-center gap-2">
           <span
             className={`text-sm leading-snug transition-colors truncate ${
-              isCompleted ? 'line-through text-[#9A958C]' : 'text-[#1C1B1A] font-medium'
+              isCompleted ? 'line-through text-ink-faint' : 'text-ink font-medium'
             }`}
           >
             {task.title}
           </span>
           {task.notes && (
             <FileText
-              className="w-3.5 h-3.5 text-[#9A958C] shrink-0"
+              className="w-3.5 h-3.5 text-ink-faint shrink-0"
               aria-label="Has notes"
             />
           )}
           {task.remind_at && !isCompleted && (
-            <Bell className="w-3.5 h-3.5 text-[#D98A2B] shrink-0" aria-label="Has a reminder set" />
+            <Bell className="w-3.5 h-3.5 text-ochre shrink-0" aria-label="Has a reminder set" />
           )}
         </div>
 
@@ -6530,7 +6530,7 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
                   onNavigateList(listBadge.id);
                 }
               }}
-              className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-[#F3F1EC] text-[#5C5954] hover:bg-[#E6E2D8] transition-colors"
+              className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-sand text-ink-muted hover:bg-line transition-colors"
             >
               {listBadge.title}
             </span>
@@ -6542,8 +6542,8 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
                 dueInfo.isOverdue
                   ? 'text-amber-700'
                   : dueInfo.isToday
-                  ? 'text-[#E05A47]'
-                  : 'text-[#7A766F]'
+                  ? 'text-brand'
+                  : 'text-ink-subtle'
               }`}
             >
               <Calendar className="w-3 h-3" />
@@ -6558,7 +6558,7 @@ function TaskRow({ task, listBadge, onNavigateList, onToggle, onOpen, onDelete }
         type="button"
         onClick={onDelete}
         aria-label={`Delete "${task.title}"`}
-        className="p-1.5 rounded-lg text-[#9A958C] opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-red-600 hover:bg-red-50 transition-all"
+        className="p-1.5 rounded-lg text-ink-faint opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus:opacity-100 hover:text-red-600 hover:bg-red-50 transition-all"
       >
         <Trash2 className="w-4 h-4" />
       </button>
@@ -6612,15 +6612,15 @@ function ShareListModal({
       aria-labelledby="share-list-title"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[1px] p-0 sm:p-4"
     >
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-line p-6 shadow-xl space-y-5">
         <div className="flex items-center justify-between">
-          <h2 id="share-list-title" className="text-lg font-bold text-[#1C1B1A]">
+          <h2 id="share-list-title" className="text-lg font-bold text-ink">
             Share list
           </h2>
           <button
             onClick={onClose}
             aria-label="Close sharing panel"
-            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+            className="p-1.5 rounded-xl text-ink-subtle hover:bg-sand"
           >
             <X className="w-5 h-5" />
           </button>
@@ -6638,17 +6638,17 @@ function ShareListModal({
         )}
 
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
             Your collaborator ID
           </p>
           <div className="flex items-center gap-2">
-            <code className="flex-1 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] text-[#1C1B1A] break-all min-w-0">
+            <code className="flex-1 px-3 py-2 rounded-xl bg-paper border border-line text-[11px] text-ink break-all min-w-0">
               {currentUserUid}
             </code>
             <button
               type="button"
               onClick={copyId}
-              className="shrink-0 px-3 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F] flex items-center gap-1.5"
+              className="shrink-0 px-3 py-2 rounded-xl bg-ink text-white text-xs font-semibold hover:bg-ink-hover flex items-center gap-1.5"
             >
               <Copy className="w-3.5 h-3.5" />
               {copied ? 'Copied' : 'Copy'}
@@ -6659,23 +6659,23 @@ function ShareListModal({
         {!isLocalMode && (
           <>
             <div className="space-y-1.5">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
                 Collaborators
               </p>
               {members.map((uid) => (
                 <div
                   key={uid}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8]"
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-paper border border-line"
                 >
                   <div className="min-w-0">
-                    <span className="text-xs font-semibold text-[#1C1B1A]">
+                    <span className="text-xs font-semibold text-ink">
                       {uid === currentUserUid
                         ? 'You'
                         : formatMemberLabel(uid, memberLookup, currentUserUid, currentUserName)}
                     </span>
                   </div>
                   {uid === currentUserUid ? (
-                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
                       Owner
                     </span>
                   ) : isOwner ? (
@@ -6687,7 +6687,7 @@ function ShareListModal({
                       Remove
                     </button>
                   ) : (
-                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#7A766F]">
+                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-ink-subtle">
                       Can edit
                     </span>
                   )}
@@ -6699,7 +6699,7 @@ function ShareListModal({
               <form onSubmit={submit} className="space-y-2">
                 <label
                   htmlFor="collab-uid"
-                  className="block text-[11px] font-semibold uppercase tracking-wider text-[#7A766F]"
+                  className="block text-[11px] font-semibold uppercase tracking-wider text-ink-subtle"
                 >
                   Add collaborator by ID
                 </label>
@@ -6710,18 +6710,18 @@ function ShareListModal({
                     value={uidDraft}
                     onChange={(e) => setUidDraft(e.target.value)}
                     placeholder="Paste their collaborator ID"
-                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                    className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none"
                   />
                   <button
                     type="submit"
                     disabled={!uidDraft.trim() || busy}
-                    className="shrink-0 px-4 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5"
+                    className="shrink-0 px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-40 text-white text-xs font-semibold flex items-center gap-1.5"
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     Add
                   </button>
                 </div>
-                <p className="text-[11px] text-[#9A958C]">
+                <p className="text-[11px] text-ink-faint">
                   Collaborators can view and edit every task on this list.
                 </p>
               </form>
@@ -6733,7 +6733,7 @@ function ShareListModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F]"
+            className="px-4 py-2 rounded-xl bg-ink text-white text-xs font-semibold hover:bg-ink-hover"
           >
             Done
           </button>
@@ -6765,15 +6765,15 @@ function CreateListModal({ onClose, onCreate }) {
       aria-labelledby="create-list-title"
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/40 backdrop-blur-[1px] p-0 sm:p-4"
     >
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-[#E6E2D8] p-6 shadow-xl space-y-5">
+      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl border border-line p-6 shadow-xl space-y-5">
         <div className="flex items-center justify-between">
-          <h2 id="create-list-title" className="text-lg font-bold text-[#1C1B1A]">
+          <h2 id="create-list-title" className="text-lg font-bold text-ink">
             New List
           </h2>
           <button
             onClick={onClose}
             aria-label="Close modal"
-            className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+            className="p-1.5 rounded-xl text-ink-subtle hover:bg-sand"
           >
             <X className="w-5 h-5" />
           </button>
@@ -6781,7 +6781,7 @@ function CreateListModal({ onClose, onCreate }) {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="list-title-input" className="block text-xs font-semibold text-[#5C5954] mb-1.5">
+            <label htmlFor="list-title-input" className="block text-xs font-semibold text-ink-muted mb-1.5">
               List name
             </label>
             <input
@@ -6792,13 +6792,13 @@ function CreateListModal({ onClose, onCreate }) {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Sunday Groceries, Kyoto Trip..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="list-desc-input" className="block text-xs font-semibold text-[#5C5954] mb-1.5">
-              Description <span className="font-normal text-[#8C877E]">(optional)</span>
+            <label htmlFor="list-desc-input" className="block text-xs font-semibold text-ink-muted mb-1.5">
+              Description <span className="font-normal text-ink-faint-2">(optional)</span>
             </label>
             <input
               id="list-desc-input"
@@ -6806,14 +6806,14 @@ function CreateListModal({ onClose, onCreate }) {
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="What is this list for?"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm text-ink focus:border-brand focus:outline-none"
             />
           </div>
 
           {/* Color & Icon Pickers */}
           <div className="grid grid-cols-2 gap-4 pt-1">
             <div>
-              <span className="block text-xs font-semibold text-[#5C5954] mb-2">Color</span>
+              <span className="block text-xs font-semibold text-ink-muted mb-2">Color</span>
               <div className="flex flex-wrap gap-2">
                 {LIST_COLORS.map((c) => (
                   <button
@@ -6822,7 +6822,7 @@ function CreateListModal({ onClose, onCreate }) {
                     onClick={() => setColor(c.id)}
                     aria-label={c.name}
                     className={`w-7 h-7 rounded-full transition-transform ${
-                      color === c.id ? 'scale-110 ring-2 ring-offset-2 ring-[#1C1B1A]' : ''
+                      color === c.id ? 'scale-110 ring-2 ring-offset-2 ring-ink' : ''
                     }`}
                     style={{ backgroundColor: c.hex }}
                   />
@@ -6831,7 +6831,7 @@ function CreateListModal({ onClose, onCreate }) {
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-[#5C5954] mb-2">Icon</span>
+              <span className="block text-xs font-semibold text-ink-muted mb-2">Icon</span>
               <div className="flex flex-wrap gap-1.5">
                 {Object.entries(LIST_ICONS).map(([key, IconComp]) => (
                   <button
@@ -6841,8 +6841,8 @@ function CreateListModal({ onClose, onCreate }) {
                     aria-label={`Icon ${key}`}
                     className={`w-8 h-8 rounded-lg flex items-center justify-center transition-colors ${
                       icon === key
-                        ? 'bg-[#1C1B1A] text-white'
-                        : 'bg-[#F3F1EC] text-[#5C5954] hover:bg-[#E6E2D8]'
+                        ? 'bg-ink text-white'
+                        : 'bg-sand text-ink-muted hover:bg-line'
                     }`}
                   >
                     <IconComp className="w-4 h-4" />
@@ -6856,14 +6856,14 @@ function CreateListModal({ onClose, onCreate }) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-sm font-medium text-[#5C5954] hover:bg-[#F3F1EC]"
+              className="px-4 py-2.5 rounded-xl text-sm font-medium text-ink-muted hover:bg-sand"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!title.trim()}
-              className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-40 text-white text-sm font-semibold transition-colors"
+              className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-40 text-white text-sm font-semibold transition-colors"
             >
               Create List
             </button>
@@ -6980,18 +6980,18 @@ function TaskDetailDrawer({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md bg-white h-full border-l border-[#E6E2D8] shadow-2xl flex flex-col justify-between overflow-y-auto"
+        className="w-full max-w-md bg-white h-full border-l border-line shadow-2xl flex flex-col justify-between overflow-y-auto"
       >
         <div className="p-6 space-y-6">
           {/* Top Bar */}
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#7A766F]">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
               {list ? list.title : 'Task Details'}
             </span>
             <button
               onClick={onClose}
               aria-label="Close task details"
-              className="p-1.5 rounded-xl text-[#7A766F] hover:bg-[#F3F1EC]"
+              className="p-1.5 rounded-xl text-ink-subtle hover:bg-sand"
             >
               <X className="w-5 h-5" />
             </button>
@@ -7005,8 +7005,8 @@ function TaskDetailDrawer({
               aria-label={isCompleted ? 'Reopen task' : 'Complete task'}
               className={`mt-1 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition-colors ${
                 isCompleted
-                  ? 'bg-[#4D7C6F] border-[#4D7C6F] text-white'
-                  : 'border-[#CFC9BC] hover:border-[#E05A47]'
+                  ? 'bg-sage border-sage text-white'
+                  : 'border-line-strong hover:border-brand'
               }`}
             >
               {isCompleted && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -7022,15 +7022,15 @@ function TaskDetailDrawer({
                   handleSaveTitle();
                 }
               }}
-              className={`flex-1 text-lg font-semibold bg-transparent resize-none focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-1 -mx-2 ${
-                isCompleted ? 'line-through text-[#9A958C]' : 'text-[#1C1B1A]'
+              className={`flex-1 text-lg font-semibold bg-transparent resize-none focus:outline-none focus:bg-paper rounded-lg px-2 py-1 -mx-2 ${
+                isCompleted ? 'line-through text-ink-faint' : 'text-ink'
               }`}
             />
           </div>
 
           {/* Notes */}
           <div className="space-y-1.5">
-            <label htmlFor="task-notes-area" className="block text-xs font-semibold text-[#5C5954]">
+            <label htmlFor="task-notes-area" className="block text-xs font-semibold text-ink-muted">
               Notes
             </label>
             <textarea
@@ -7040,22 +7040,22 @@ function TaskDetailDrawer({
               onChange={(e) => setNotes(e.target.value)}
               onBlur={handleSaveNotes}
               placeholder="Add helpful context, links, or details..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-sm text-[#1C1B1A] placeholder-[#9A958C] focus:border-[#E05A47] focus:outline-none"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-paper border border-line text-sm text-ink placeholder-ink-faint focus:border-brand focus:outline-none"
             />
           </div>
 
           {/* Due Date & Optional Time */}
           <div className="space-y-3 pt-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#5C5954] flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-[#E05A47]" />
+              <span className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-brand" />
                 Due Date
               </span>
               {dateInput && (
                 <button
                   type="button"
                   onClick={() => applyDeadline('', '')}
-                  className="text-xs text-[#7A766F] hover:text-red-600"
+                  className="text-xs text-ink-subtle hover:text-red-600"
                 >
                   Clear date
                 </button>
@@ -7069,8 +7069,8 @@ function TaskDetailDrawer({
                 onClick={() => applyDeadline(getTodayLocalYYYYMMDD(), timeInput)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                   dateInput === getTodayLocalYYYYMMDD()
-                    ? 'bg-[#E05A47]/10 border-[#E05A47] text-[#E05A47]'
-                    : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                    ? 'bg-brand/10 border-brand text-brand'
+                    : 'bg-paper border-line text-ink-muted hover:border-line-strong'
                 }`}
               >
                 Today
@@ -7080,8 +7080,8 @@ function TaskDetailDrawer({
                 onClick={() => applyDeadline(getRelativeDateYYYYMMDD(1), timeInput)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium border transition-colors ${
                   dateInput === getRelativeDateYYYYMMDD(1)
-                    ? 'bg-[#E05A47]/10 border-[#E05A47] text-[#E05A47]'
-                    : 'bg-[#FAF9F6] border-[#E6E2D8] text-[#5C5954] hover:border-[#CFC9BC]'
+                    ? 'bg-brand/10 border-brand text-brand'
+                    : 'bg-paper border-line text-ink-muted hover:border-line-strong'
                 }`}
               >
                 Tomorrow
@@ -7090,7 +7090,7 @@ function TaskDetailDrawer({
 
             <div className="grid grid-cols-2 gap-2.5">
               <div>
-                <label htmlFor="due-date-picker" className="block text-[11px] text-[#7A766F] mb-1">
+                <label htmlFor="due-date-picker" className="block text-[11px] text-ink-subtle mb-1">
                   Date
                 </label>
                 <input
@@ -7098,13 +7098,13 @@ function TaskDetailDrawer({
                   type="date"
                   value={dateInput}
                   onChange={(e) => applyDeadline(e.target.value, e.target.value ? timeInput : '')}
-                  className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                  className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink focus:border-brand focus:outline-none"
                 />
               </div>
 
               <div>
-                <label htmlFor="due-time-picker" className="block text-[11px] text-[#7A766F] mb-1">
-                  Time <span className="text-[#9A958C]">(optional)</span>
+                <label htmlFor="due-time-picker" className="block text-[11px] text-ink-subtle mb-1">
+                  Time <span className="text-ink-faint">(optional)</span>
                 </label>
                 <div className="relative">
                   <input
@@ -7113,7 +7113,7 @@ function TaskDetailDrawer({
                     disabled={!dateInput}
                     value={timeInput}
                     onChange={(e) => applyDeadline(dateInput, e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl bg-[#FAF9F6] border border-[#E6E2D8] text-xs text-[#1C1B1A] disabled:opacity-50 focus:border-[#E05A47] focus:outline-none"
+                    className="w-full px-3 py-2 rounded-xl bg-paper border border-line text-xs text-ink disabled:opacity-50 focus:border-brand focus:outline-none"
                   />
                 </div>
               </div>
@@ -7121,9 +7121,9 @@ function TaskDetailDrawer({
           </div>
 
           {/* Phase 2: assignment on shared lists | Phase 3: reminders */}
-          <div className="pt-2 border-t border-[#F0EDE6] space-y-2.5">
+          <div className="pt-2 border-t border-line-faint space-y-2.5">
             <div className="flex items-center justify-between text-xs py-1 gap-2">
-              <span className="text-[#7A766F] flex items-center gap-1.5 shrink-0">
+              <span className="text-ink-subtle flex items-center gap-1.5 shrink-0">
                 <UserCheck className="w-3.5 h-3.5" />
                 Assignee
               </span>
@@ -7132,7 +7132,7 @@ function TaskDetailDrawer({
                   aria-label="Task assignee"
                   value={task.assignee_id || ''}
                   onChange={(e) => onUpdate({ assignee_id: e.target.value || null })}
-                  className="px-2 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] font-medium text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none max-w-[60%] truncate"
+                  className="px-2 py-1 rounded-lg bg-paper border border-line text-[11px] font-medium text-ink focus:border-brand focus:outline-none max-w-[60%] truncate"
                 >
                   <option value="">Unassigned</option>
                   {(list.members || []).map((uid: string) => (
@@ -7144,11 +7144,11 @@ function TaskDetailDrawer({
                   ))}
                 </select>
               ) : (
-                <span className="font-medium text-[#5C5954]">Just you</span>
+                <span className="font-medium text-ink-muted">Just you</span>
               )}
             </div>
             <div className="flex items-center justify-between text-xs py-1 gap-2">
-              <span className="text-[#7A766F] flex items-center gap-1.5 shrink-0">
+              <span className="text-ink-subtle flex items-center gap-1.5 shrink-0">
                 <Bell className="w-3.5 h-3.5" />
                 Remind me
               </span>
@@ -7162,14 +7162,14 @@ function TaskDetailDrawer({
                     remind_at: e.target.value ? new Date(e.target.value).toISOString() : null,
                   });
                 }}
-                className="px-2 py-1 rounded-lg bg-[#FAF9F6] border border-[#E6E2D8] text-[11px] text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+                className="px-2 py-1 rounded-lg bg-paper border border-line text-[11px] text-ink focus:border-brand focus:outline-none"
               />
             </div>
           </div>
         </div>
 
         {/* Footer Delete Action */}
-        <div className="p-4 border-t border-[#E6E2D8] bg-[#FAF9F6] flex items-center justify-between">
+        <div className="p-4 border-t border-line bg-paper flex items-center justify-between">
           <button
             type="button"
             onClick={onDelete}
@@ -7182,7 +7182,7 @@ function TaskDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-[#1C1B1A] text-white text-xs font-semibold hover:bg-[#33312F]"
+            className="px-4 py-2 rounded-xl bg-ink text-white text-xs font-semibold hover:bg-ink-hover"
           >
             Done
           </button>
@@ -7226,18 +7226,18 @@ function TodayView({
   return (
     <div className="space-y-8">
       <header>
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#E05A47] mb-1">
+        <p className="text-xs font-semibold uppercase tracking-wider text-brand mb-1">
           {todayFormatted}
         </p>
-        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">Today</h1>
-        <p className="text-sm text-[#5C5954] mt-1">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">Today</h1>
+        <p className="text-sm text-ink-muted mt-1">
           Focus on what’s due today without losing track of earlier items.
         </p>
       </header>
 
       {/* Quick Capture into any list with Today's date */}
       {lists.length > 0 && (
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-3 shadow-2xs space-y-2">
+        <div className="bg-white rounded-2xl border border-line p-3 shadow-2xs space-y-2">
           <TaskQuickAddInput
             placeholder="Add a task for today (or paste multiple lines)..."
             onAdd={(lines) => {
@@ -7247,13 +7247,13 @@ function TodayView({
               }
             }}
           />
-          <div className="flex items-center justify-between px-2 pt-1 border-t border-[#F3F1EC] text-xs text-[#7A766F]">
+          <div className="flex items-center justify-between px-2 pt-1 border-t border-sand text-xs text-ink-subtle">
             <span>Saving to:</span>
             <select
               aria-label="Destination list for quick task"
               value={captureListId}
               onChange={(e) => setCaptureListId(e.target.value)}
-              className="font-semibold text-[#1C1B1A] bg-transparent focus:outline-none cursor-pointer"
+              className="font-semibold text-ink bg-transparent focus:outline-none cursor-pointer"
             >
               {lists.map((l) => (
                 <option key={l.id} value={l.id}>
@@ -7269,13 +7269,13 @@ function TodayView({
       {reminderTasks.length > 0 && (
         <section className="space-y-2.5">
           <div className="flex items-center justify-between px-1">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#7A766F] flex items-center gap-1.5">
-              <Bell className="w-3.5 h-3.5 text-[#D98A2B]" />
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle flex items-center gap-1.5">
+              <Bell className="w-3.5 h-3.5 text-ochre" />
               Reminders ({reminderTasks.length})
             </h2>
-            <span className="text-[11px] text-[#9A958C]">Next up</span>
+            <span className="text-[11px] text-ink-faint">Next up</span>
           </div>
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] shadow-2xs overflow-hidden divide-y divide-[#F0EDE6]">
+          <div className="bg-white rounded-2xl border border-line shadow-2xs overflow-hidden divide-y divide-line-faint">
             {reminderTasks.map((t) => {
               const remindDt = new Date(t.remind_at);
               const when = remindDt.toLocaleString(undefined, {
@@ -7287,22 +7287,22 @@ function TodayView({
               const isPast = t.remind_at < new Date().toISOString();
               return (
                 <div key={t.id} className="flex items-center gap-3 px-4 py-3">
-                  <Bell className="w-4 h-4 text-[#D98A2B] shrink-0" />
+                  <Bell className="w-4 h-4 text-ochre shrink-0" />
                   <button
                     type="button"
                     onClick={() => onOpenTask(t)}
                     className="flex-1 min-w-0 text-left focus:outline-none focus-visible:underline"
                   >
-                    <span className="text-sm font-medium text-[#1C1B1A] truncate block">
+                    <span className="text-sm font-medium text-ink truncate block">
                       {t.title}
                     </span>
                     {listMap[t.list_id] && (
-                      <span className="text-[11px] text-[#9A958C]">{listMap[t.list_id].title}</span>
+                      <span className="text-[11px] text-ink-faint">{listMap[t.list_id].title}</span>
                     )}
                   </button>
                   <span
                     className={`text-[11px] font-semibold whitespace-nowrap ${
-                      isPast ? 'text-amber-700' : 'text-[#5C5954]'
+                      isPast ? 'text-amber-700' : 'text-ink-muted'
                     }`}
                   >
                     {when}
@@ -7321,9 +7321,9 @@ function TodayView({
             <h2 className="text-xs font-semibold uppercase tracking-wider text-amber-800">
               Earlier ({overdueTasks.length})
             </h2>
-            <span className="text-[11px] text-[#7A766F]">Ready whenever you are</span>
+            <span className="text-[11px] text-ink-subtle">Ready whenever you are</span>
           </div>
-          <div className="bg-white rounded-2xl border border-amber-200/80 divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-2xl border border-amber-200/80 divide-y divide-sand overflow-hidden shadow-2xs">
             {overdueTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -7341,12 +7341,12 @@ function TodayView({
 
       {/* Due Today Section */}
       <section className="space-y-2.5">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5C5954] px-1">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted px-1">
           Due Today ({todayTasks.length})
         </h2>
 
         {todayTasks.length > 0 ? (
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-2xl border border-line divide-y divide-sand overflow-hidden shadow-2xs">
             {todayTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -7360,13 +7360,13 @@ function TodayView({
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center space-y-3">
-            <div className="w-11 h-11 rounded-2xl bg-[#4D7C6F]/10 text-[#4D7C6F] flex items-center justify-center mx-auto">
+          <div className="bg-white rounded-2xl border border-line p-8 text-center space-y-3">
+            <div className="w-11 h-11 rounded-2xl bg-sage/10 text-sage flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
             <div className="max-w-sm mx-auto space-y-1">
-              <h3 className="text-base font-semibold text-[#1C1B1A]">Your day is clear</h3>
-              <p className="text-sm text-[#5C5954]">
+              <h3 className="text-base font-semibold text-ink">Your day is clear</h3>
+              <p className="text-sm text-ink-muted">
                 {lists.length === 0
                   ? 'Create a personal list or load sample lists to get started.'
                   : 'Nothing scheduled for today. Capture a task above or browse your lists.'}
@@ -7376,13 +7376,13 @@ function TodayView({
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
                 <button
                   onClick={onOpenCreateList}
-                  className="px-4 py-2 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-brand hover:bg-brand-hover text-white text-xs font-semibold"
                 >
                   Create your first list
                 </button>
                 <button
                   onClick={onLoadDemoData}
-                  className="px-4 py-2 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-xs font-semibold"
+                  className="px-4 py-2 rounded-xl bg-sand hover:bg-surface-hover text-ink text-xs font-semibold"
                 >
                   Load sample lists
                 </button>
@@ -7403,14 +7403,14 @@ function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoD
     <div className="space-y-6">
       <header className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1C1B1A]">My Lists</h1>
-          <p className="text-sm text-[#5C5954] mt-1">
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">My Lists</h1>
+          <p className="text-sm text-ink-muted mt-1">
             Personal checklists for groceries, trips, projects, and everyday routines.
           </p>
         </div>
         <button
           onClick={onOpenCreateList}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-semibold shadow-2xs transition-colors shrink-0"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold shadow-2xs transition-colors shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>New List</span>
@@ -7418,26 +7418,26 @@ function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoD
       </header>
 
       {lists.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-10 text-center space-y-4">
-          <div className="w-12 h-12 rounded-2xl bg-[#E05A47]/10 text-[#E05A47] flex items-center justify-center mx-auto">
+        <div className="bg-white rounded-2xl border border-line p-10 text-center space-y-4">
+          <div className="w-12 h-12 rounded-2xl bg-brand/10 text-brand flex items-center justify-center mx-auto">
             <Layers className="w-6 h-6" />
           </div>
           <div className="max-w-md mx-auto space-y-1">
-            <h2 className="text-base font-semibold text-[#1C1B1A]">No lists yet</h2>
-            <p className="text-sm text-[#5C5954]">
+            <h2 className="text-base font-semibold text-ink">No lists yet</h2>
+            <p className="text-sm text-ink-muted">
               Turn anything you need to do into a clean, lightweight checklist.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               onClick={onOpenCreateList}
-              className="px-4 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] text-white text-sm font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white text-sm font-semibold"
             >
               Create a list
             </button>
             <button
               onClick={onLoadDemoData}
-              className="px-4 py-2.5 rounded-xl bg-[#F3F1EC] hover:bg-[#E8E4DA] text-[#1C1B1A] text-sm font-semibold"
+              className="px-4 py-2.5 rounded-xl bg-sand hover:bg-surface-hover text-ink text-sm font-semibold"
             >
               Load sample lists
             </button>
@@ -7457,7 +7457,7 @@ function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoD
               <button
                 key={list.id}
                 onClick={() => onSelectList(list.id)}
-                className="text-left bg-white rounded-2xl border border-[#E6E2D8] hover:border-[#CFC9BC] p-5 flex flex-col justify-between gap-4 shadow-2xs transition-all group"
+                className="text-left bg-white rounded-2xl border border-line hover:border-line-strong p-5 flex flex-col justify-between gap-4 shadow-2xs transition-all group"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
@@ -7466,14 +7466,14 @@ function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoD
                     >
                       <IconComp className="w-5 h-5" />
                     </span>
-                    <ChevronRight className="w-4 h-4 text-[#9A958C] group-hover:translate-x-0.5 transition-transform" />
+                    <ChevronRight className="w-4 h-4 text-ink-faint group-hover:translate-x-0.5 transition-transform" />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-[#1C1B1A] group-hover:text-[#E05A47] transition-colors">
+                    <h2 className="text-base font-bold text-ink group-hover:text-brand transition-colors">
                       {list.title}
                     </h2>
                     {list.description && (
-                      <p className="text-xs text-[#5C5954] line-clamp-2 mt-0.5">
+                      <p className="text-xs text-ink-muted line-clamp-2 mt-0.5">
                         {list.description}
                       </p>
                     )}
@@ -7481,13 +7481,13 @@ function MyListsView({ lists, tasks, onSelectList, onOpenCreateList, onLoadDemoD
                 </div>
 
                 <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between text-xs text-[#7A766F]">
+                  <div className="flex items-center justify-between text-xs text-ink-subtle">
                     <span>
                       {completedCount} of {totalCount} done
                     </span>
-                    <span className="font-semibold text-[#1C1B1A]">{pct}%</span>
+                    <span className="font-semibold text-ink">{pct}%</span>
                   </div>
-                  <div className="h-1.5 w-full bg-[#F3F1EC] rounded-full overflow-hidden">
+                  <div className="h-1.5 w-full bg-sand rounded-full overflow-hidden">
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{ width: `${pct}%`, backgroundColor: colorObj.hex }}
@@ -7561,7 +7561,7 @@ function ListDetailView({
       <div className="flex items-center justify-between">
         <button
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#5C5954] hover:text-[#1C1B1A] py-1 px-2 -ml-2 rounded-lg"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink py-1 px-2 -ml-2 rounded-lg"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>My Lists</span>
@@ -7572,7 +7572,7 @@ function ListDetailView({
             {onOpenShare && (
               <button
                 onClick={onOpenShare}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-[#1C1B1A] hover:bg-[#F3F1EC] transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-ink-subtle hover:text-ink hover:bg-sand transition-colors"
               >
                 <Users className="w-3.5 h-3.5" />
                 <span>{list.is_shared ? `Shared (${(list.members || []).length})` : 'Share'}</span>
@@ -7581,7 +7581,7 @@ function ListDetailView({
             <button
               onClick={() => setConfirmDelete(true)}
               aria-label="Delete list"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-[#7A766F] hover:text-red-600 hover:bg-red-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-ink-subtle hover:text-red-600 hover:bg-red-50 transition-colors"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete list</span>
@@ -7598,7 +7598,7 @@ function ListDetailView({
             </button>
             <button
               onClick={() => setConfirmDelete(false)}
-              className="text-xs text-[#5C5954] hover:underline ml-1"
+              className="text-xs text-ink-muted hover:underline ml-1"
             >
               Cancel
             </button>
@@ -7607,7 +7607,7 @@ function ListDetailView({
       </div>
 
       {/* List Header Card */}
-      <div className="bg-white rounded-2xl border border-[#E6E2D8] p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="bg-white rounded-2xl border border-line p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex items-start gap-3.5">
           <div
             className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 mt-0.5 ${colorObj.bg} ${colorObj.text}`}
@@ -7624,7 +7624,7 @@ function ListDetailView({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
-              className="w-full text-xl sm:text-2xl font-bold text-[#1C1B1A] bg-transparent focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-0.5 -mx-2"
+              className="w-full text-xl sm:text-2xl font-bold text-ink bg-transparent focus:outline-none focus:bg-paper rounded-lg px-2 py-0.5 -mx-2"
             />
             <input
               type="text"
@@ -7636,20 +7636,20 @@ function ListDetailView({
                 if (e.key === 'Enter') e.currentTarget.blur();
               }}
               placeholder="Add a short description..."
-              className="w-full text-sm text-[#5C5954] placeholder-[#9A958C] bg-transparent focus:outline-none focus:bg-[#FAF9F6] rounded-lg px-2 py-0.5 -mx-2"
+              className="w-full text-sm text-ink-muted placeholder-ink-faint bg-transparent focus:outline-none focus:bg-paper rounded-lg px-2 py-0.5 -mx-2"
             />
           </div>
         </div>
 
         {/* Progress Bar */}
         <div className="space-y-1.5 pt-1">
-          <div className="flex items-center justify-between text-xs text-[#7A766F]">
+          <div className="flex items-center justify-between text-xs text-ink-subtle">
             <span>
               {completedTasks.length} of {totalCount} completed
             </span>
-            <span className="font-semibold text-[#1C1B1A]">{pct}%</span>
+            <span className="font-semibold text-ink">{pct}%</span>
           </div>
-          <div className="h-2 w-full bg-[#F3F1EC] rounded-full overflow-hidden">
+          <div className="h-2 w-full bg-sand rounded-full overflow-hidden">
             <div
               className="h-full rounded-full transition-all duration-300"
               style={{ width: `${pct}%`, backgroundColor: colorObj.hex }}
@@ -7660,8 +7660,8 @@ function ListDetailView({
 
       {/* Subtle One-Time Celebration Banner */}
       {isCelebrating && (
-        <div className="bg-[#4D7C6F]/10 border border-[#4D7C6F]/30 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-[#2C4C43]">
-          <Sparkles className="w-5 h-5 text-[#4D7C6F] shrink-0" />
+        <div className="bg-sage/10 border border-sage/30 rounded-2xl px-4 py-3 flex items-center gap-3 text-sm text-sage-deep">
+          <Sparkles className="w-5 h-5 text-sage shrink-0" />
           <span className="font-medium">
             Everything on <strong>{list.title}</strong> is checked off. Nicely done!
           </span>
@@ -7669,7 +7669,7 @@ function ListDetailView({
       )}
 
       {/* Persistent Quick-Add Task Bar */}
-      <div className="bg-white rounded-2xl border border-[#E6E2D8] px-4 py-2.5 shadow-2xs">
+      <div className="bg-white rounded-2xl border border-line px-4 py-2.5 shadow-2xs">
         <TaskQuickAddInput
           placeholder="Add a task (press Enter, or paste multiple lines)..."
           onAdd={onAddTasks}
@@ -7679,7 +7679,7 @@ function ListDetailView({
       {/* Active Tasks */}
       <section className="space-y-2">
         {activeTasks.length > 0 ? (
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden shadow-2xs">
+          <div className="bg-white rounded-2xl border border-line divide-y divide-sand overflow-hidden shadow-2xs">
             {activeTasks.map((task) => (
               <TaskRow
                 key={task.id}
@@ -7693,7 +7693,7 @@ function ListDetailView({
             ))}
           </div>
         ) : (
-          <div className="bg-white rounded-2xl border border-[#E6E2D8] p-8 text-center text-sm text-[#7A766F]">
+          <div className="bg-white rounded-2xl border border-line p-8 text-center text-sm text-ink-subtle">
             {totalCount === 0
               ? 'No tasks yet. Type above or paste a list of items to get started.'
               : 'All tasks in this list are completed!'}
@@ -7707,7 +7707,7 @@ function ListDetailView({
           <button
             type="button"
             onClick={onToggleShowCompleted}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#7A766F] hover:text-[#1C1B1A] px-1"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-subtle hover:text-ink px-1"
           >
             {showCompleted ? (
               <ChevronDown className="w-4 h-4" />
@@ -7718,7 +7718,7 @@ function ListDetailView({
           </button>
 
           {showCompleted && (
-            <div className="bg-white/80 rounded-2xl border border-[#E6E2D8] divide-y divide-[#F3F1EC] overflow-hidden">
+            <div className="bg-white/80 rounded-2xl border border-line divide-y divide-sand overflow-hidden">
               {completedTasks.map((task) => (
                 <TaskRow
                   key={task.id}
