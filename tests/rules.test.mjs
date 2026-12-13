@@ -953,6 +953,28 @@ describe('L2: invites are get-only and single-use', () => {
     await assertFails(redeemBatch('first', token, { flip: false }));
     await assertFails(redeemBatch('second', token, { flip: false }));
   });
+  it('L2-deny-concurrent-redeem: two people racing one token — exactly one wins, the loser gets nothing', async () => {
+    await seedStore({ storeId: 's1' });
+    const token = await seedInvite('s1', 'owner-1');
+    const results = await Promise.allSettled([redeemBatch('racer-a', token), redeemBatch('racer-b', token)]);
+    const won = results.filter((r) => r.status === 'fulfilled').length;
+    if (won !== 1) throw new Error(`expected exactly one winner, got ${won}`);
+    const loserResult = results.find((r) => r.status === 'rejected');
+    if (!/permission|PERMISSION_DENIED/i.test(String(loserResult.reason?.code || loserResult.reason))) {
+      throw new Error(`loser failed for the wrong reason: ${loserResult.reason}`);
+    }
+    const winner = results[0].status === 'fulfilled' ? 'racer-a' : 'racer-b';
+    const loser = winner === 'racer-a' ? 'racer-b' : 'racer-a';
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      const invite = (await getDoc(doc(db, P(`storeInvites/${token}`)))).data();
+      if (invite.status !== 'accepted' || invite.redeemed_by !== winner) throw new Error('invite does not name the winner');
+      if (!(await getDoc(doc(db, P(`stores/s1/members/${winner}`)))).exists()) throw new Error('winner has no membership');
+      if (!(await getDoc(doc(db, P(`storeMembers/s1_${winner}`)))).exists()) throw new Error('winner has no mirror');
+      if ((await getDoc(doc(db, P(`stores/s1/members/${loser}`)))).exists()) throw new Error('loser got a membership');
+      if ((await getDoc(doc(db, P(`storeMembers/s1_${loser}`)))).exists()) throw new Error('loser got a mirror');
+    });
+  });
   it('L2-allow-redeem: the real single-batch redemption still works', async () => {
     await seedStore({ storeId: 's1' });
     const token = await seedInvite('s1', 'owner-1');
