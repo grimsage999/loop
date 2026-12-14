@@ -22,7 +22,6 @@ import {
   getDocs,
   getDoc,
   arrayUnion,
-  arrayRemove,
 } from 'firebase/firestore';
 import {
   getTodayLocalYYYYMMDD,
@@ -1763,20 +1762,24 @@ export default function App() {
         await migrateListToPersonal(listId);
         showToast('Sharing turned off. List moved back to your lists.');
       } else {
-        await updateDoc(doc(db, 'artifacts', appId, 'sharedLists', listId), {
-          members: arrayRemove(memberUid),
+        // One atomic batch: the list and every task on it (queried from
+        // Firestore, not client state) drop the collaborator together.
+        const listTaskSnap = await getDocs(
+          query(
+            collection(db, 'artifacts', appId, 'sharedTasks'),
+            where('list_id', '==', listId),
+            where('members', 'array-contains', user.uid)
+          )
+        );
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'artifacts', appId, 'sharedLists', listId), {
+          members: remaining,
           updated_at: new Date().toISOString(),
         });
-        const listTasks = tasks.filter((t) => t.list_id === listId && t.is_shared);
-        if (listTasks.length > 0) {
-          const batch = writeBatch(db);
-          listTasks.forEach((t) => {
-            batch.update(doc(db, 'artifacts', appId, 'sharedTasks', t.id), {
-              members: remaining,
-            });
-          });
-          await batch.commit();
-        }
+        listTaskSnap.docs.forEach((d) => {
+          batch.update(d.ref, { members: remaining });
+        });
+        await batch.commit();
         showToast('Collaborator removed.');
       }
     } catch (err) {
