@@ -17,6 +17,9 @@ import {
   collection,
   addDoc,
   writeBatch,
+  getDocs,
+  query,
+  where,
 } from 'firebase/firestore';
 
 let testEnv;
@@ -196,6 +199,39 @@ describe('L5: shared lists', () => {
     await assertSucceeds(setDoc(doc(authed('bob'), P('sharedLists/list2')), { title: 'Mine', owner_id: 'bob', members: ['bob'], is_shared: true }));
     await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
     await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2', members: ['bob'] }));
+  });
+  it('L5-deny-removed-delete: a removed collaborator cannot delete tasks even if the task still lists them', async () => {
+    await seedShared();
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(deleteDoc(doc(authed('bob'), P(T('t1')))));
+  });
+  it('L5-deny-removed-read: a removed collaborator cannot read tasks even if the task still lists them', async () => {
+    await seedShared();
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(getDoc(doc(authed('bob'), P(T('t1')))));
+  });
+  it('L5-allow-atomic-remove: owner removes a collaborator from the list and every task in one batch', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P(T('t2'))), {
+      title: 'Eggs', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    const snap = await assertSucceeds(getDocs(query(
+      collection(authed('alice'), P('sharedTasks')),
+      where('list_id', '==', 'list1'),
+      where('members', 'array-contains', 'alice'),
+    )));
+    if (snap.size !== 2) throw new Error(`expected 2 tasks, got ${snap.size}`);
+    const rm = writeBatch(authed('alice'));
+    rm.update(doc(authed('alice'), P(L)), { members: ['alice'] });
+    snap.docs.forEach((d) => rm.update(d.ref, { members: ['alice'] }));
+    await assertSucceeds(rm.commit());
+    const left = await getDocs(query(
+      collection(authed('bob'), P('sharedTasks')),
+      where('members', 'array-contains', 'bob'),
+    ));
+    if (left.size !== 0) throw new Error(`removed collaborator still sees ${left.size} task(s)`);
+    await assertSucceeds(getDoc(doc(authed('alice'), P(T('t1')))));
+    await assertSucceeds(deleteDoc(doc(authed('alice'), P(T('t2')))));
   });
   it('L5-allow-app-paths: share, collaborator adds + completes, owner adds/removes members', async () => {
     // migrateListToShared: list + tasks in one batch.
