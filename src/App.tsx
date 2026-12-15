@@ -3,7 +3,6 @@ import AuthGate from './components/AuthGate';
 import { initializeApp, getApps } from 'firebase/app';
 import {
   getAuth,
-  signInAnonymously,
   signInWithCustomToken,
   onAuthStateChanged,
 } from 'firebase/auth';
@@ -2971,7 +2970,7 @@ export default function App() {
   // Release guard: a production build must not present itself as a working
   // cloud deployment when backend configuration is absent or malformed.
   // Demo mode remains fully available in development builds and when a
-  // signed-in user explicitly chooses guest mode in a configured build.
+  // visitor explicitly opens the in-memory demo (/?demo=1).
   if (import.meta.env.PROD && isLocalMode && !demoMode) {
     return (
       <main className="min-h-screen bg-paper text-ink flex items-center justify-center px-6 font-sans antialiased">

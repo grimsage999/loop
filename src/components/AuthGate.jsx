@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
-import { signInAnonymously } from 'firebase/auth';
 import { signUpEmail, signInEmail, linkGuestToEmail } from '../lib/auth';
 import { makeAuthApi } from '../lib/firebaseAuth';
 
@@ -29,7 +28,7 @@ function friendlyError(err) {
   );
 }
 
-export default function AuthGate({ auth, guestSupported = true, onGuestStarted, authFatal, onTryDemo }) {
+export default function AuthGate({ auth, authFatal, onTryDemo }) {
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup' | 'reset'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -83,23 +82,6 @@ export default function AuthGate({ auth, guestSupported = true, onGuestStarted, 
     } catch (err) {
       console.error('Auth failed:', err);
       setError(friendlyError(err));
-      setBusy(false);
-    }
-  };
-
-  const continueAsGuest = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      await signInAnonymously(auth);
-      if (onGuestStarted) onGuestStarted();
-    } catch (err) {
-      console.error('Guest sign-in failed:', err);
-      setError(
-        err?.code === 'auth/operation-not-allowed'
-          ? 'Anonymous sessions are not enabled for this Firebase project (Authentication → Sign-in method).'
-          : friendlyError(err)
-      );
       setBusy(false);
     }
   };
@@ -273,16 +255,6 @@ export default function AuthGate({ auth, guestSupported = true, onGuestStarted, 
           </button>
         )}
 
-        {!authFatal && (
-          <button
-            type="button"
-            onClick={continueAsGuest}
-            disabled={busy}
-            className="w-full text-sm text-ink-subtle hover:text-ink mt-4 py-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded disabled:opacity-60"
-          >
-            Continue as guest (temporary session)
-          </button>
-        )}
       </div>
     </main>
   );
