@@ -88,7 +88,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
 
   return (
     <main
-      className="min-h-screen bg-[#FAF9F6] text-[#1C1B1A] flex items-center justify-center px-4 font-sans antialiased"
+      className="min-h-screen bg-paper text-ink flex items-center justify-center px-4 font-sans antialiased"
       aria-label="Sign in to Loop"
     >
       <div className="w-full max-w-sm">
@@ -101,13 +101,13 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
           </div>
         )}
         <div className="flex items-center gap-2.5 mb-8 justify-center">
-          <div className="w-9 h-9 rounded-xl bg-[#E05A47] flex items-center justify-center text-white shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-white shadow-sm">
             <RefreshCw className="w-4.5 h-4.5 stroke-[2.5]" />
           </div>
           <span className="text-2xl font-bold tracking-tight">Loop</span>
         </div>
 
-        <div className="bg-white rounded-2xl border border-[#E6E2D8] p-6 shadow-sm">
+        <div className="bg-white rounded-2xl border border-line p-6 shadow-sm">
           <h1 className="text-lg font-semibold mb-1">
             {mode === 'signin'
               ? 'Sign in'
@@ -115,7 +115,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
                 ? 'Create your account'
                 : 'Reset password'}
           </h1>
-          <p className="text-sm text-[#7A766F] mb-5">
+          <p className="text-sm text-ink-subtle mb-5">
             {mode === 'reset'
               ? 'Enter your email address and we will send a password reset link.'
               : 'Store checklists are shared with your team. Sign in to access your store.'}
@@ -124,7 +124,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
           <form onSubmit={submit} className="space-y-3" noValidate>
             {mode === 'signup' && (
               <div>
-                <label htmlFor="auth-name" className="block text-xs font-medium text-[#5C5954] mb-1">
+                <label htmlFor="auth-name" className="block text-xs font-medium text-ink-muted mb-1">
                   Display name
                 </label>
                 <input
@@ -133,13 +133,13 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
                   autoComplete="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-lg border border-[#CFC9BC] px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] focus:border-transparent"
+                  className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-transparent"
                   placeholder="How teammates will see you"
                 />
               </div>
             )}
             <div>
-              <label htmlFor="auth-email" className="block text-xs font-medium text-[#5C5954] mb-1">
+              <label htmlFor="auth-email" className="block text-xs font-medium text-ink-muted mb-1">
                 Email
               </label>
               <input
@@ -149,14 +149,14 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-lg border border-[#CFC9BC] px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] focus:border-transparent"
+                className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-transparent"
                 placeholder="you@store.example"
               />
             </div>
             {mode !== 'reset' && (
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <label htmlFor="auth-password" className="block text-xs font-medium text-[#5C5954]">
+                  <label htmlFor="auth-password" className="block text-xs font-medium text-ink-muted">
                     Password
                   </label>
                   {mode === 'signin' && (
@@ -167,7 +167,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
                         setError(null);
                         setResetSent(false);
                       }}
-                      className="text-xs font-medium text-[#E05A47] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] rounded"
+                      className="text-xs font-medium text-brand hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
                     >
                       Forgot password?
                     </button>
@@ -181,7 +181,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
                   minLength={6}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full rounded-lg border border-[#CFC9BC] px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] focus:border-transparent"
+                  className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus:border-transparent"
                   placeholder="At least 6 characters"
                 />
               </div>
@@ -205,7 +205,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-lg bg-[#E05A47] text-white text-sm font-semibold py-2.5 hover:bg-[#c94d3c] transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] focus-visible:ring-offset-2"
+              className="w-full rounded-lg bg-brand text-white text-sm font-semibold py-2.5 hover:bg-brand-hover-2 transition-colors disabled:opacity-60 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
             >
               {busy
                 ? 'Working…'
@@ -224,19 +224,19 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
               setError(null);
               setResetSent(false);
             }}
-            className="w-full text-sm text-[#7A766F] hover:text-[#1C1B1A] mt-4 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47] rounded"
+            className="w-full text-sm text-ink-subtle hover:text-ink mt-4 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
           >
             {mode === 'signin' ? (
               <>
-                New here? <span className="font-medium text-[#E05A47]">Create an account</span>
+                New here? <span className="font-medium text-brand">Create an account</span>
               </>
             ) : mode === 'signup' ? (
               <>
-                Already have an account? <span className="font-medium text-[#E05A47]">Sign in</span>
+                Already have an account? <span className="font-medium text-brand">Sign in</span>
               </>
             ) : (
               <>
-                Remembered your password? <span className="font-medium text-[#E05A47]">Back to sign in</span>
+                Remembered your password? <span className="font-medium text-brand">Back to sign in</span>
               </>
             )}
           </button>
@@ -246,10 +246,10 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
           <button
             type="button"
             onClick={onTryDemo}
-            className="w-full mt-4 py-3 rounded-xl border-2 border-dashed border-[#E05A47]/50 bg-[#E05A47]/5 text-sm font-medium text-[#1C1B1A] hover:bg-[#E05A47]/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E05A47]"
+            className="w-full mt-4 py-3 rounded-xl border-2 border-dashed border-brand/50 bg-brand/5 text-sm font-medium text-ink hover:bg-brand/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             Try the demo — no account needed
-            <span className="block text-xs font-normal text-[#7A766F] mt-0.5">
+            <span className="block text-xs font-normal text-ink-subtle mt-0.5">
               Explore a sample store. Nothing is saved.
             </span>
           </button>
