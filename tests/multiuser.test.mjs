@@ -12,7 +12,7 @@ import {
 } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
-  createStoreWithOwner, createInvite, redeemInvite, removeStoreMember, mirrorId,
+  createStoreWithOwner, createInvite, redeemInvite, joinStoreWithInvite, removeStoreMember, mirrorId,
   saveTemplateVersion, createTemplate, deleteCustomTemplate,
 } from '../src/lib/cloud.js';
 import {
@@ -193,6 +193,35 @@ describe('two-account store collaboration', () => {
         role: 'team', added_by: strangerUid, invite_token: 'guess', joined_at: 1,
       })
     );
+  });
+
+  // L36: the UI join path (handleRedeemInvite → joinStoreWithInvite) must work
+  // for a first-time invitee, who cannot read the store doc until redeemed.
+  test('L36: first-time invitee joins via the UI path with the invited role and store name', async () => {
+    const owner = makeUserClient('owner-l36');
+    const invitee = makeUserClient('invitee-l36');
+    const ownerUid = await signUp(owner);
+    const inviteeUid = await signUp(invitee);
+
+    const storeId = 's-l36';
+    await assertSucceeds(
+      createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE })
+    );
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+
+    const joined = await joinStoreWithInvite({
+      db: invitee.db, appId: APP, uid: inviteeUid, token, displayName: 'Nia New', email: invitee.email,
+    });
+    expect(joined).toEqual({ storeId, role: 'team', storeName: STORE.name });
+
+    const seat = await assertSucceeds(getDoc(doc(invitee.db, 'artifacts', APP, 'stores', storeId, 'members', inviteeUid)));
+    expect(seat.data().role).toBe('team');
+    const invite = await assertSucceeds(getDoc(doc(invitee.db, 'artifacts', APP, 'storeInvites', token)));
+    expect(invite.data().status).toBe('accepted');
+
+    // Unknown token surfaces as not-found, not a rules error.
+    await expect(joinStoreWithInvite({ db: invitee.db, appId: APP, uid: inviteeUid, token: 'no-such-token' }))
+      .rejects.toMatchObject({ code: 'not-found' });
   });
 
   // Que Q8: an owner edits the closing checklist, a new run sees the new

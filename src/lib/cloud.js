@@ -23,6 +23,7 @@ import {
   addDoc,
   writeBatch,
   deleteDoc,
+  getDoc,
 } from 'firebase/firestore';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
@@ -194,6 +195,23 @@ export function redeemInvite({
     redeemed_at: now,
   });
   return batch.commit();
+}
+
+// The UI's join-by-code path: look up the invite by token, redeem it, and
+// return what the toast and store switcher need. Throws { code: 'not-found' }
+// for an unknown token; rules errors (permission-denied) propagate.
+export async function joinStoreWithInvite({ db, appId, uid, token, displayName = '', email = '' }) {
+  const inviteSnap = await getDoc(doc(db, 'artifacts', appId, 'storeInvites', token));
+  if (!inviteSnap.exists()) {
+    const err = new Error('invite not found');
+    err.code = 'not-found';
+    throw err;
+  }
+  const invite = inviteSnap.data();
+  const storeSnap = await getDoc(storeDoc(db, appId, invite.store_id));
+  const storeName = storeSnap.exists() ? storeSnap.data()?.name : 'the store';
+  await redeemInvite({ db, appId, uid, token, inviteData: invite, displayName, email });
+  return { storeId: invite.store_id, role: invite.role || 'team', storeName };
 }
 
 // Removes a member: deletes membership + mirror in one batch (owner/manager only).
