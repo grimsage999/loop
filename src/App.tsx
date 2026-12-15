@@ -58,7 +58,7 @@ import {
   derivePersonName,
   createStoreWithOwner,
   createInvite,
-  redeemInvite,
+  joinStoreWithInvite,
   removeStoreMember,
   changeMemberRole,
   syncOwnMemberDisplayNames,
@@ -1931,36 +1931,29 @@ export default function App() {
     }
   };
 
-  // Redeem flow: read first (so the UI can confirm store + role), then the
-  // atomic rules-checked redeem (membership + mirror + invite update in one batch).
+  // Redeem flow: atomic rules-checked redeem (membership + mirror + invite
+  // update in one batch), then confirm with the store name.
   const handleRedeemInvite = async (rawCode: string) => {
     if (!user || isLocalMode) return { ok: false, error: 'Invite codes only work in the signed-in app.' };
     const token = (rawCode || '').trim();
     if (!token) return { ok: false, error: 'Enter an invite code.' };
     try {
-      const inviteSnap = await getDoc(doc(db, 'artifacts', appId, 'storeInvites', token));
-      if (!inviteSnap.exists()) {
-        return { ok: false, error: 'That invite code does not exist.' };
-      }
-      const invite = inviteSnap.data();
-      const storeSnap = await getDoc(storeDoc(db, appId, invite.store_id));
-      const storeName = storeSnap.exists() ? storeSnap.data()?.name : 'the store';
-      await redeemInvite({
+      const joined = await joinStoreWithInvite({
         db,
         appId,
         uid: user.uid,
         token,
-        inviteData: invite,
         displayName: user.displayName || '',
         email: user.email || '',
       });
-      const roleDisplay = invite.role === 'team' ? 'team member' : invite.role;
-      showToast(`Joined "${storeName}" as ${roleDisplay}`);
-      pendingStoreSelectionRef.current = invite.store_id;
-      setSelectedStoreId(invite.store_id);
+      const roleDisplay = joined.role === 'team' ? 'team member' : joined.role;
+      showToast(`Joined "${joined.storeName}" as ${roleDisplay}`);
+      pendingStoreSelectionRef.current = joined.storeId;
+      setSelectedStoreId(joined.storeId);
       setActiveDestination('store-ops');
       return { ok: true };
     } catch (err: any) {
+      if (err?.code === 'not-found') return { ok: false, error: 'That invite code does not exist.' };
       console.error('Failed to redeem invite:', err);
       const denied = err?.code === 'permission-denied';
       return {
