@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+import LoopMark from './LoopMark';
 import { signUpEmail, signInEmail, linkGuestToEmail } from '../lib/auth';
 import { makeAuthApi } from '../lib/firebaseAuth';
 
@@ -101,9 +101,7 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
           </div>
         )}
         <div className="flex items-center gap-2.5 mb-8 justify-center">
-          <div className="w-9 h-9 rounded-xl bg-brand flex items-center justify-center text-white shadow-sm">
-            <RefreshCw className="w-4.5 h-4.5 stroke-[2.5]" />
-          </div>
+          <LoopMark className="w-10 h-10" />
           <span className="text-2xl font-bold tracking-tight">Loop</span>
         </div>
 
@@ -254,6 +252,16 @@ export default function AuthGate({ auth, authFatal, onTryDemo }) {
             </span>
           </button>
         )}
+
+        <p className="mt-5 text-center text-sm text-ink-subtle">
+          New to Loop?{' '}
+          <a
+            href="https://grimmm.zo.space/loop"
+            className="font-medium text-ink hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+          >
+            See how it works →
+          </a>
+        </p>
 
       </div>
     </main>

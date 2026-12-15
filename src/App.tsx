@@ -50,6 +50,7 @@ import {
   type StoreTemplate,
 } from './lib/templates';
 import { TemplateEditor } from './components/TemplateEditor';
+import LoopMark from './components/LoopMark';
 import {
   storeDoc,
   mirrorId,
@@ -82,7 +83,6 @@ import {
   X,
   Undo2,
   AlertCircle,
-  RefreshCw,
   Home,
   ShoppingBag,
   Compass,
@@ -3003,9 +3003,7 @@ export default function App() {
         <div className="px-2 mb-7">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-xl bg-brand flex items-center justify-center text-white shadow-sm shrink-0">
-                <RefreshCw className="w-4 h-4 stroke-[2.5]" />
-              </div>
+              <LoopMark className="w-8 h-8 shrink-0" />
               <span className="text-lg font-bold tracking-tight text-ink whitespace-nowrap">Loop</span>
             </div>
             {user && (
