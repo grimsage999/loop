@@ -11,6 +11,7 @@ import {
   isItemResponseUnfavorable,
   getOperationalDateInTimezone,
   issueSyncPatch,
+  freshIssueSyncPatch,
   RESOLVED_ISSUE_PROTECTED_FIELDS,
   type ChecklistItem,
 } from '../src/lib/storeOpsLogic';
@@ -297,5 +298,18 @@ describe('issueSyncPatch (L3: resolved issue record is locked)', () => {
     const out = issueSyncPatch('resolved', patch);
     for (const key of RESOLVED_ISSUE_PROTECTED_FIELDS) expect(out).not.toHaveProperty(key);
     expect(out).toEqual({ linked_run_ids: ['r1'], workaround: 'use backups', blocking: true });
+  });
+});
+
+describe('freshIssueSyncPatch (L3: stale cache must not drop the answer)', () => {
+  const patch = { title: 'Bags (Count: 2)', owner_name: 'Sam', linked_run_ids: ['r1'], blocking: true };
+  test('server status wins over a stale cached status', async () => {
+    const out = await freshIssueSyncPatch('open', async () => 'resolved', patch);
+    expect(out).toEqual({ linked_run_ids: ['r1'], blocking: true });
+  });
+  test('falls back to the cached status when the server read fails', async () => {
+    const out = await freshIssueSyncPatch('resolved', async () => { throw new Error('offline'); }, patch);
+    expect(out).toEqual({ linked_run_ids: ['r1'], blocking: true });
+    expect(await freshIssueSyncPatch('open', async () => undefined, patch)).toEqual(patch);
   });
 });

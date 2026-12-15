@@ -389,3 +389,21 @@ export function issueSyncPatch<T extends Record<string, unknown>>(
   for (const key of RESOLVED_ISSUE_PROTECTED_FIELDS) delete out[key];
   return out as Partial<T>;
 }
+
+// The client cache can lag the server: a manager may resolve the issue before
+// this device's listener updates. Read the authoritative status right before
+// building the patch; fall back to the cached status only if the read fails.
+export async function freshIssueSyncPatch<T extends Record<string, unknown>>(
+  cachedStatus: string | null | undefined,
+  readServerStatus: () => Promise<string | null | undefined>,
+  patch: T
+): Promise<Partial<T>> {
+  let status = cachedStatus;
+  try {
+    const serverStatus = await readServerStatus();
+    if (serverStatus) status = serverStatus;
+  } catch {
+    // offline or permission hiccup: keep the cached status
+  }
+  return issueSyncPatch(status, patch);
+}

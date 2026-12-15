@@ -18,6 +18,7 @@ import {
   addDoc,
   writeBatch,
 } from 'firebase/firestore';
+import { freshIssueSyncPatch } from '../src/lib/storeOpsLogic.ts';
 
 let testEnv;
 const APP = 'loop-test-app';
@@ -854,6 +855,48 @@ describe('L3: issue integrity', () => {
     bad.update(doc(db, P(ISSUE)), { title: 'Bags (Count: 2)' });
     bad.set(doc(db, P('stores/s1/runs/r1/responses/item1')), { answered: true, value: 3, linked_issue_id: 'i1' });
     await assertFails(bad.commit());
+  });
+  it('L3-allow-response-stale-cache: cache says open, server says resolved, the answer still saves', async () => {
+    // Que repro: the manager resolves the issue before the team member's
+    // listener updates. The app must read the server status before building
+    // the patch, so the batch (and Retry) never carries protected fields.
+    await seedIssue('resolved');
+    await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r1')), {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    const db = authed('t1');
+    const issRef = doc(db, P(ISSUE));
+    const staleCachedStatus = 'open';
+    const save = async (value) => {
+      const b = writeBatch(db);
+      b.update(issRef, await freshIssueSyncPatch(
+        staleCachedStatus,
+        async () => (await getDoc(issRef)).data()?.status,
+        { title: `Bags (Count: ${value})`, description: 'Bags', owner_name: 'Sam', assignee_name: 'Sam',
+          linked_run_ids: ['r1'], workaround: '', blocking: true },
+      ));
+      b.set(doc(db, P('stores/s1/runs/r1/responses/item1')), { answered: true, value, linked_issue_id: 'i1' });
+      return b.commit();
+    };
+    await assertSucceeds(save(2));
+    await assertSucceeds(save(3));
+    const issue = (await getDoc(issRef)).data();
+    if (issue.title !== 'Freezer warm') throw new Error(`resolved title changed: ${issue.title}`);
+    const resp = (await getDoc(doc(db, P('stores/s1/runs/r1/responses/item1')))).data();
+    if (resp.value !== 3) throw new Error('response not saved');
+  });
+  it('L3-deny-resolve-from-unknown: an issue with a legacy status cannot be resolved', async () => {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), P('stores/s1/issues/legacy')), {
+        title: 'Old', status: 'archived', store_id: 's1', created_by: 't1',
+      });
+    });
+    for (const uid of ['m1', 'owner-1']) {
+      await assertFails(updateDoc(doc(authed(uid), P('stores/s1/issues/legacy')), {
+        status: 'resolved', resolved_note: 'n', resolved_at: Date.now(), resolved_by: uid,
+      }));
+    }
   });
   it('L3-allow-lifecycle: open -> ack -> resolve -> reopen, and team can still note an active issue', async () => {
     await seedIssue('open');

@@ -33,6 +33,7 @@ import {
   runChecklistLabel,
   runShortLabel,
   issueSyncPatch,
+  freshIssueSyncPatch,
 } from './lib/storeOpsLogic';
 import {
   STARTER_OPERATIONAL_TEMPLATES,
@@ -2337,6 +2338,8 @@ export default function App() {
         }
       } else {
         const batch = writeBatch(db);
+        const readIssueStatus = (ref: ReturnType<typeof doc>) => async () =>
+          (await getDoc(ref)).data()?.status as string | undefined;
         const respDoc = doc(
           db,
           'artifacts',
@@ -2369,7 +2372,7 @@ export default function App() {
               )
             )
           );
-          batch.update(issDoc, issueSyncPatch(linkedExistingIssue.status, {
+          batch.update(issDoc, await freshIssueSyncPatch(linkedExistingIssue.status, readIssueStatus(issDoc), {
             ...(isOwnCurrentItemIssue
               ? {
                   title: computedTitle,
@@ -2387,7 +2390,7 @@ export default function App() {
         } else if (shouldHaveIssue && templateItem) {
           if (existingIssue) {
             const issDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'issues', existingIssue.id);
-            batch.update(issDoc, issueSyncPatch(existingIssue.status, {
+            batch.update(issDoc, await freshIssueSyncPatch(existingIssue.status, readIssueStatus(issDoc), {
               title: computedTitle,
               description: computedDescription,
               workaround: computedWorkaround,
