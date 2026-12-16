@@ -63,6 +63,7 @@ import {
   saveTemplateVersion,
   createTemplate,
   deleteCustomTemplate,
+  removeSharedListMember,
 } from './lib/cloud';
 import { signOutUser } from './lib/auth';
 import {
@@ -1762,24 +1763,14 @@ export default function App() {
         await migrateListToPersonal(listId);
         showToast('Sharing turned off. List moved back to your lists.');
       } else {
-        // One atomic batch: the list and every task on it (queried from
-        // Firestore, not client state) drop the collaborator together.
-        const listTaskSnap = await getDocs(
-          query(
-            collection(db, 'artifacts', appId, 'sharedTasks'),
-            where('list_id', '==', listId),
-            where('members', 'array-contains', user.uid)
-          )
-        );
-        const batch = writeBatch(db);
-        batch.update(doc(db, 'artifacts', appId, 'sharedLists', listId), {
-          members: remaining,
-          updated_at: new Date().toISOString(),
+        await removeSharedListMember({
+          db,
+          appId,
+          listId,
+          ownerUid: user.uid,
+          memberUid,
+          knownMembers: list.members || [],
         });
-        listTaskSnap.docs.forEach((d) => {
-          batch.update(d.ref, { members: remaining });
-        });
-        await batch.commit();
         showToast('Collaborator removed.');
       }
     } catch (err) {

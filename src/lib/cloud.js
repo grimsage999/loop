@@ -23,6 +23,9 @@ import {
   addDoc,
   writeBatch,
   deleteDoc,
+  getDocs,
+  query,
+  where,
 } from 'firebase/firestore';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
@@ -228,4 +231,23 @@ export function syncOwnMemberDisplayNames({ db, appId, uid, storeIds = [], displ
     });
   });
   return batch.commit();
+}
+
+// Removes a collaborator from a shared list: the list and every task on it
+// (queried from Firestore, not client state) drop the member in one batch.
+export async function removeSharedListMember({ db, appId, listId, ownerUid, memberUid, knownMembers = [] }) {
+  const remaining = knownMembers.filter((m) => m !== memberUid);
+  const tasksQuery = query(
+    collection(db, 'artifacts', appId, 'sharedTasks'),
+    where('list_id', '==', listId),
+    where('members', 'array-contains', ownerUid)
+  );
+  const snap = await getDocs(tasksQuery);
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'artifacts', appId, 'sharedLists', listId), {
+    members: remaining,
+    updated_at: new Date().toISOString(),
+  });
+  snap.docs.forEach((d) => batch.update(d.ref, { members: remaining }));
+  await batch.commit();
 }

@@ -8,6 +8,12 @@ import {
 } from '@firebase/rules-unit-testing';
 import { describe, test, beforeAll, afterAll, beforeEach, it } from 'bun:test';
 import { assertEmulatorAvailable } from './emulatorGuard.mjs';
+import * as cloud from '../src/lib/cloud.js';
+const removeSharedListMember = (args) => cloud.removeSharedListMember(args);
+const sweepRemovedSharedMember = (args) => {
+  if (typeof cloud.sweepRemovedSharedMember !== 'function') throw new Error('sweepRemovedSharedMember is not implemented');
+  return cloud.sweepRemovedSharedMember(args);
+};
 import {
   doc,
   getDoc,
@@ -232,6 +238,37 @@ describe('L5: shared lists', () => {
     if (left.size !== 0) throw new Error(`removed collaborator still sees ${left.size} task(s)`);
     await assertSucceeds(getDoc(doc(authed('alice'), P(T('t1')))));
     await assertSucceeds(deleteDoc(doc(authed('alice'), P(T('t2')))));
+  });
+  it('L5-deny-overlap-remove-restore: overlapping removals never restore a removed collaborator', async () => {
+    const b = writeBatch(authed('alice'));
+    b.set(doc(authed('alice'), P(L)), { title: 'Groceries', owner_id: 'alice', members: ['alice', 'bob', 'carol'], is_shared: true });
+    b.set(doc(authed('alice'), P(T('t1'))), { title: 'Milk', list_id: 'list1', members: ['alice', 'bob', 'carol'], is_shared: true });
+    await assertSucceeds(b.commit());
+    // Two Remove clicks from the same stale client snapshot: bob, then carol.
+    const stale = ['alice', 'bob', 'carol'];
+    await removeSharedListMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'bob', knownMembers: stale });
+    await removeSharedListMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'carol', knownMembers: stale });
+    const list = (await getDoc(doc(authed('alice'), P(L)))).data();
+    if (list.members.includes('bob') || list.members.includes('carol')) {
+      throw new Error(`list members after both removals: ${list.members.join(',')}`);
+    }
+    await assertFails(getDoc(doc(authed('bob'), P(T('t1')))));
+    await assertFails(getDoc(doc(authed('carol'), P(T('t1')))));
+  });
+  it('L5-sweep-task-created-during-remove: a task added mid-removal is swept so list queries drop the removed user', async () => {
+    await seedShared();
+    // bob adds t2 after the owner's removal query ran, so the batch missed it.
+    await assertSucceeds(setDoc(doc(authed('bob'), P(T('t2'))), {
+      title: 'Eggs', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(T('t1'))), { members: ['alice'] }));
+    await sweepRemovedSharedMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'bob' });
+    const left = await getDocs(query(
+      collection(authed('bob'), P('sharedTasks')),
+      where('members', 'array-contains', 'bob'),
+    ));
+    if (left.size !== 0) throw new Error(`removed collaborator still sees ${left.size} task(s) in list queries`);
   });
   it('L5-allow-app-paths: share, collaborator adds + completes, owner adds/removes members', async () => {
     // migrateListToShared: list + tasks in one batch.
