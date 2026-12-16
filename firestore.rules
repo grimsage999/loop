@@ -55,7 +55,11 @@ service cloud.firestore {
     // loses get/update/delete the moment the list drops them, even if a task
     // still carries their uid. `list` stays on the task's members field
     // because queries can't evaluate a per-doc get(); the app removes members
-    // from the list and every task in one atomic batch so that stays in sync.
+    // from the list and every task in one batch (arrayRemove), then sweeps for
+    // tasks created between its query and commit. Remaining window: if that
+    // sweep fails, a task the removed user created mid-removal can still show
+    // in their `list` query (read-only; get/update/delete are denied) until
+    // the owner's next removal or sweep.
     function isCurrentListMember(appId, listId) {
       return exists(sharedListPath(appId, listId))
         && request.auth.uid in get(sharedListPath(appId, listId)).data.members;

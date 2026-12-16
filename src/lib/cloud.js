@@ -26,6 +26,7 @@ import {
   getDocs,
   query,
   where,
+  arrayRemove,
 } from 'firebase/firestore';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
@@ -235,19 +236,44 @@ export function syncOwnMemberDisplayNames({ db, appId, uid, storeIds = [], displ
 
 // Removes a collaborator from a shared list: the list and every task on it
 // (queried from Firestore, not client state) drop the member in one batch.
-export async function removeSharedListMember({ db, appId, listId, ownerUid, memberUid, knownMembers = [] }) {
-  const remaining = knownMembers.filter((m) => m !== memberUid);
-  const tasksQuery = query(
+// arrayRemove is evaluated server-side, so two overlapping removals built from
+// the same stale client snapshot can't write a removed member back.
+// After the batch, a sweep catches any task a collaborator created between
+// the query and the commit (rules can't per-doc get() on `list` queries).
+export async function removeSharedListMember({ db, appId, listId, ownerUid, memberUid }) {
+  const snap = await getDocs(sharedListTasksQuery(db, appId, listId, ownerUid));
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'artifacts', appId, 'sharedLists', listId), {
+    members: arrayRemove(memberUid),
+    updated_at: new Date().toISOString(),
+  });
+  snap.docs.forEach((d) => batch.update(d.ref, { members: arrayRemove(memberUid) }));
+  await batch.commit();
+  try {
+    await sweepRemovedSharedMember({ db, appId, listId, ownerUid, memberUid });
+  } catch (err) {
+    // The removal itself committed; a failed sweep only leaves the narrow
+    // list-query window described in firestore.rules.
+    console.error('Shared-list sweep failed after removal:', err);
+  }
+}
+
+// Re-runs the list's task query and drops memberUid from any task that still
+// carries it. Safe to call repeatedly; returns how many tasks it fixed.
+export async function sweepRemovedSharedMember({ db, appId, listId, ownerUid, memberUid }) {
+  const snap = await getDocs(sharedListTasksQuery(db, appId, listId, ownerUid));
+  const stale = snap.docs.filter((d) => (d.data().members || []).includes(memberUid));
+  if (!stale.length) return 0;
+  const batch = writeBatch(db);
+  stale.forEach((d) => batch.update(d.ref, { members: arrayRemove(memberUid) }));
+  await batch.commit();
+  return stale.length;
+}
+
+function sharedListTasksQuery(db, appId, listId, ownerUid) {
+  return query(
     collection(db, 'artifacts', appId, 'sharedTasks'),
     where('list_id', '==', listId),
     where('members', 'array-contains', ownerUid)
   );
-  const snap = await getDocs(tasksQuery);
-  const batch = writeBatch(db);
-  batch.update(doc(db, 'artifacts', appId, 'sharedLists', listId), {
-    members: remaining,
-    updated_at: new Date().toISOString(),
-  });
-  snap.docs.forEach((d) => batch.update(d.ref, { members: remaining }));
-  await batch.commit();
 }

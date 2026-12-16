@@ -1769,7 +1769,6 @@ export default function App() {
           listId,
           ownerUid: user.uid,
           memberUid,
-          knownMembers: list.members || [],
         });
         showToast('Collaborator removed.');
       }
@@ -6576,6 +6575,17 @@ function ShareListModal({
   const [uidDraft, setUidDraft] = useState('');
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  const removeMember = async (uid: string) => {
+    if (removing) return;
+    setRemoving(true);
+    try {
+      await onRemoveMember(uid);
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const members = list.is_shared ? list.members || [currentUserUid] : [currentUserUid];
   const isOwner = !list.owner_id || list.owner_id === currentUserUid;
@@ -6675,8 +6685,9 @@ function ShareListModal({
                   ) : isOwner ? (
                     <button
                       type="button"
-                      onClick={() => onRemoveMember(uid)}
-                      className="shrink-0 text-xs font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded-lg"
+                      onClick={() => removeMember(uid)}
+                      disabled={removing}
+                      className="shrink-0 text-xs font-semibold text-red-600 hover:bg-red-50 px-2 py-1 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       Remove
                     </button>
