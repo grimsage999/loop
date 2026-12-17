@@ -23,7 +23,7 @@ interface TemplateEditorProps {
 }
 
 const inputBase =
-  'w-full min-w-0 rounded-xl bg-white border border-[#E6E2D8] text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none';
+  'w-full min-w-0 rounded-xl bg-white border border-line text-ink focus:border-brand focus:outline-none';
 
 function IconButton({
   label,
@@ -46,7 +46,7 @@ function IconButton({
       onClick={onClick}
       disabled={disabled}
       className={`shrink-0 p-1.5 rounded-lg disabled:opacity-30 ${
-        danger ? 'text-[#B3261E] hover:bg-red-50' : 'text-[#5C5954] hover:bg-[#F3F1EC]'
+        danger ? 'text-danger hover:bg-red-50' : 'text-ink-muted hover:bg-sand'
       }`}
     >
       {children}
@@ -64,12 +64,12 @@ function Toggle({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5C5954] cursor-pointer select-none">
+    <label className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted cursor-pointer select-none">
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="rounded border-[#CFC9BC] text-[#E05A47] focus:ring-[#E05A47]"
+        className="rounded border-line-strong text-brand focus:ring-brand"
       />
       {label}
     </label>
@@ -97,7 +97,7 @@ function ItemEditor({
   return (
     <div className="p-3 space-y-2.5" data-testid="template-item">
       <div className="flex items-start gap-2">
-        <span className="shrink-0 mt-2 text-[11px] font-semibold text-[#7A766F] w-5 text-right">
+        <span className="shrink-0 mt-2 text-[11px] font-semibold text-ink-subtle w-5 text-right">
           {index + 1}.
         </span>
         <textarea
@@ -122,7 +122,7 @@ function ItemEditor({
       </div>
 
       <div className="pl-7 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C5954]">
+        <label className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
           Type
           <select
             aria-label={`Item ${index + 1} type`}
@@ -136,7 +136,7 @@ function ItemEditor({
               }
               onChange(next);
             }}
-            className="rounded-lg bg-white border border-[#E6E2D8] px-2 py-1 text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+            className="rounded-lg bg-white border border-line px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none"
           >
             {ITEM_TYPE_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -146,7 +146,7 @@ function ItemEditor({
           </select>
         </label>
         {item.response_type === 'number' && (
-          <label className="flex items-center gap-1.5 text-xs font-medium text-[#5C5954]">
+          <label className="flex items-center gap-1.5 text-xs font-medium text-ink-muted">
             Target ≥
             <input
               aria-label={`Item ${index + 1} target`}
@@ -157,7 +157,7 @@ function ItemEditor({
               onChange={(e) =>
                 set('min_acceptable', e.target.value === '' ? undefined : Number(e.target.value))
               }
-              className="w-20 rounded-lg bg-white border border-[#E6E2D8] px-2 py-1 text-xs text-[#1C1B1A] focus:border-[#E05A47] focus:outline-none"
+              className="w-20 rounded-lg bg-white border border-line px-2 py-1 text-xs text-ink focus:border-brand focus:outline-none"
             />
           </label>
         )}
@@ -199,10 +199,10 @@ function SectionEditor({
 
   return (
     <section
-      className="bg-[#FAF9F6] rounded-2xl border border-[#E6E2D8] overflow-hidden"
+      className="bg-paper rounded-2xl border border-line overflow-hidden"
       data-testid="template-section"
     >
-      <div className="p-3 flex items-center gap-2 border-b border-[#E6E2D8] bg-white">
+      <div className="p-3 flex items-center gap-2 border-b border-line bg-white">
         <input
           aria-label={`Section ${index + 1} name`}
           type="text"
@@ -224,7 +224,7 @@ function SectionEditor({
         </div>
       </div>
 
-      <div className="divide-y divide-[#EAE6DD]">
+      <div className="divide-y divide-surface-sunken">
         {section.items.map((item, i) => (
           <ItemEditor
             key={item.id}
@@ -237,15 +237,15 @@ function SectionEditor({
           />
         ))}
         {section.items.length === 0 && (
-          <p className="p-3 text-xs text-[#7A766F]">No items yet.</p>
+          <p className="p-3 text-xs text-ink-subtle">No items yet.</p>
         )}
       </div>
 
-      <div className="p-3 border-t border-[#E6E2D8]">
+      <div className="p-3 border-t border-line">
         <button
           type="button"
           onClick={() => onChange({ ...section, items: [...section.items, blankItem()] })}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E05A47] hover:text-[#c94b39]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:text-brand-hover"
         >
           <Plus className="w-3.5 h-3.5" /> Add item
         </button>
@@ -287,13 +287,13 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
       aria-label="Edit checklist"
       className="fixed inset-0 z-50 flex items-stretch sm:items-center justify-center bg-black/40 sm:p-4"
     >
-      <div className="bg-white w-full sm:max-w-3xl h-full sm:h-auto sm:max-h-[92vh] sm:rounded-3xl border border-[#E6E2D8] shadow-xl flex flex-col overflow-hidden min-w-0">
-        <header className="p-4 sm:p-5 border-b border-[#E6E2D8] flex items-start justify-between gap-3">
+      <div className="bg-white w-full sm:max-w-3xl h-full sm:h-auto sm:max-h-[92vh] sm:rounded-3xl border border-line shadow-xl flex flex-col overflow-hidden min-w-0">
+        <header className="p-4 sm:p-5 border-b border-line flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#3B6E9C]">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-cobalt">
               {mode === 'create' ? 'New checklist' : 'Edit checklist'} · {storeName}
             </span>
-            <p className="text-xs text-[#7A766F] mt-0.5">
+            <p className="text-xs text-ink-subtle mt-0.5">
               {mode === 'create'
                 ? 'Saves as v1.'
                 : `Currently v${template.version || 1}${template.is_starter ? ' (starter)' : ''}. Saving creates v${nextVersion}.`}{' '}
@@ -307,7 +307,7 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-[#5C5954]" htmlFor="tpl-title">
+            <label className="block text-xs font-semibold text-ink-muted" htmlFor="tpl-title">
               Checklist name
             </label>
             <input
@@ -317,7 +317,7 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
               onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
               className={`${inputBase} px-3.5 py-2.5 text-base font-bold`}
             />
-            <label className="block text-xs font-semibold text-[#5C5954] pt-1" htmlFor="tpl-desc">
+            <label className="block text-xs font-semibold text-ink-muted pt-1" htmlFor="tpl-desc">
               Description
             </label>
             <input
@@ -328,7 +328,7 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
               placeholder="When is this checklist used?"
               className={`${inputBase} px-3.5 py-2 text-sm`}
             />
-            <p className="text-[11px] text-[#7A766F]">
+            <p className="text-[11px] text-ink-subtle">
               {kind === 'custom' ? 'Custom checklist' : kind === 'opening' ? 'Opening checklist' : 'Closing checklist'}{' '}
               · {draft.sections.length} section{draft.sections.length === 1 ? '' : 's'} · {itemCount} item
               {itemCount === 1 ? '' : 's'}
@@ -352,15 +352,15 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
           <button
             type="button"
             onClick={() => setDraft((d) => ({ ...d, sections: [...d.sections, blankSection()] }))}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-dashed border-[#CFC9BC] text-xs font-semibold text-[#5C5954] hover:bg-[#FAF9F6]"
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl border border-dashed border-line-strong text-xs font-semibold text-ink-muted hover:bg-paper"
           >
             <Plus className="w-4 h-4" /> Add section
           </button>
         </div>
 
-        <footer className="p-4 border-t border-[#E6E2D8] bg-[#FAF9F6] space-y-3">
+        <footer className="p-4 border-t border-line bg-paper space-y-3">
           {errors.length > 0 && (
-            <ul role="alert" className="text-xs text-[#B3261E] space-y-0.5 max-h-24 overflow-y-auto">
+            <ul role="alert" className="text-xs text-danger space-y-0.5 max-h-24 overflow-y-auto">
               {errors.map((err) => (
                 <li key={err}>• {err}</li>
               ))}
@@ -370,7 +370,7 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#5C5954] hover:bg-[#E6E2D8]"
+              className="px-4 py-2.5 rounded-xl text-xs font-semibold text-ink-muted hover:bg-line"
             >
               Cancel
             </button>
@@ -378,7 +378,7 @@ export function TemplateEditor({ template, mode, storeName, onClose, onSave }: T
               type="button"
               onClick={handleSave}
               disabled={saving}
-              className="px-5 py-2.5 rounded-xl bg-[#E05A47] hover:bg-[#c94b39] disabled:opacity-50 text-white text-xs font-semibold"
+              className="px-5 py-2.5 rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-50 text-white text-xs font-semibold"
             >
               {saving ? 'Saving…' : mode === 'create' ? 'Create checklist' : `Save as v${nextVersion}`}
             </button>

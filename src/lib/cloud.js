@@ -23,6 +23,7 @@ import {
   addDoc,
   writeBatch,
   deleteDoc,
+  getDoc,
   getDocs,
   query,
   where,
@@ -198,6 +199,30 @@ export function redeemInvite({
     redeemed_at: now,
   });
   return batch.commit();
+}
+
+// The UI's join-by-code path: look up the invite by token, redeem it, and
+// return what the toast and store switcher need (store name is read after
+// redeem, once the caller is a member). Throws { code: 'not-found' }
+// for an unknown token; rules errors (permission-denied) propagate.
+export async function joinStoreWithInvite({ db, appId, uid, token, displayName = '', email = '' }) {
+  const inviteSnap = await getDoc(doc(db, 'artifacts', appId, 'storeInvites', token));
+  if (!inviteSnap.exists()) {
+    const err = new Error('invite not found');
+    err.code = 'not-found';
+    throw err;
+  }
+  const invite = inviteSnap.data();
+  await redeemInvite({ db, appId, uid, token, inviteData: invite, displayName, email });
+  // Read the store only after redeem: non-members are denied store reads.
+  let storeName = 'the store';
+  try {
+    const storeSnap = await getDoc(storeDoc(db, appId, invite.store_id));
+    if (storeSnap.exists() && storeSnap.data()?.name) storeName = storeSnap.data().name;
+  } catch (err) {
+    console.warn('Joined store but could not read its name:', err);
+  }
+  return { storeId: invite.store_id, role: invite.role || 'team', storeName };
 }
 
 // Removes a member: deletes membership + mirror in one batch (owner/manager only).

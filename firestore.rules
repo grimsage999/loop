@@ -163,7 +163,11 @@ service cloud.firestore {
           && request.resource.data.added_by == get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.created_by
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.store_id == storeId
           && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.status == 'pending'
-          && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.expires_at > request.time.toMillis();
+          && get(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.expires_at > request.time.toMillis()
+          // Single use: the same batch must flip this invite to accepted by
+          // the redeeming user, so a token can never seat a second person.
+          && getAfter(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.status == 'accepted'
+          && getAfter(/databases/$(database)/documents/artifacts/$(appId)/storeInvites/$(request.resource.data.invite_token)).data.redeemed_by == request.auth.uid;
 
         // Removal: owner may remove anyone; manager may remove team members only.
         allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner']
@@ -351,18 +355,35 @@ service cloud.firestore {
 
       allow create: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && request.resource.data.created_by == request.auth.uid
-        && request.resource.data.store_id == storeId;
+        && request.resource.data.store_id == storeId
+        // State machine: every issue is born open.
+        && request.resource.data.status == 'open';
 
+      // State machine: open -> in_progress (acknowledge, any member);
+      // open|in_progress -> resolved (owner/manager, attributed note);
+      // resolved -> open (owner/manager, recorded reason).
       allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && (
           // Acknowledgment / assignment / note updates: any member.
           // ('Seen' moves open -> in_progress without resolving anything.)
           (resource.data.status == 'open' && request.resource.data.status == 'in_progress')
-          || request.resource.data.status == resource.data.status
+          // Same-status edits. A resolved issue's record (title, resolution,
+          // assignee) is owner/manager-only; team may still add updates.
+          || (
+            request.resource.data.status == resource.data.status
+            && (
+              resource.data.status != 'resolved'
+              || get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+              || !request.resource.data.diff(resource.data).affectedKeys().hasAny(
+                ['title', 'description', 'resolution_note', 'resolved_note', 'resolved_by',
+                 'resolved_by_name', 'resolved_at', 'assignee_name', 'owner_name']
+              )
+            )
+          )
           // Resolution: requires an attributed note.
           || (
             request.resource.data.status == 'resolved'
-            && resource.data.status != 'resolved'
+            && resource.data.status in ['open', 'in_progress']
             && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
             && request.resource.data.resolved_note is string
             && request.resource.data.resolved_note != ''
@@ -372,7 +393,7 @@ service cloud.firestore {
           // Reopening: manager or owner only, with a recorded reason.
           || (
             resource.data.status == 'resolved'
-            && request.resource.data.status != 'resolved'
+            && request.resource.data.status == 'open'
             && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
             && request.resource.data.get('reopened_reason', '') != ''
           )
@@ -394,8 +415,9 @@ service cloud.firestore {
         && request.resource.data.expires_at > request.time.toMillis();
 
       // Readable only by holding the token (the document ID). This is the
-        // secret-bearing read; there is no list access.
-      allow read: if signedIn();
+      // secret-bearing read; listing would expose every token, so it is denied.
+      allow get: if signedIn();
+      allow list: if false;
 
       // Redemption marks the invite accepted; the redeeming user must hold
       // membership — created in this same atomic batch (getAfter view).
