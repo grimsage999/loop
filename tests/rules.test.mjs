@@ -8,6 +8,12 @@ import {
 } from '@firebase/rules-unit-testing';
 import { describe, test, beforeAll, afterAll, beforeEach, it } from 'bun:test';
 import { assertEmulatorAvailable } from './emulatorGuard.mjs';
+import * as cloud from '../src/lib/cloud.js';
+const removeSharedListMember = (args) => cloud.removeSharedListMember(args);
+const sweepRemovedSharedMember = (args) => {
+  if (typeof cloud.sweepRemovedSharedMember !== 'function') throw new Error('sweepRemovedSharedMember is not implemented');
+  return cloud.sweepRemovedSharedMember(args);
+};
 import {
   doc,
   getDoc,
@@ -136,6 +142,162 @@ describe('personal data isolation', () => {
   });
   it('denies cross-user reads of personal docs', async () => {
     await assertFails(getDoc(doc(authed('mallory'), P('users/alice/lists/x'))));
+  });
+});
+
+// L5 — shared lists (personal layer; hidden by D11/L19 but still reachable by API).
+describe('L5: shared lists', () => {
+  const L = 'sharedLists/list1';
+  const T = (id) => `sharedTasks/${id}`;
+  async function seedShared() {
+    const b = writeBatch(authed('alice'));
+    b.set(doc(authed('alice'), P(L)), { title: 'Groceries', owner_id: 'alice', members: ['alice', 'bob'], is_shared: true });
+    b.set(doc(authed('alice'), P(T('t1'))), { title: 'Milk', list_id: 'list1', members: ['alice', 'bob'], is_shared: true, completed: false });
+    await assertSucceeds(b.commit());
+  }
+
+  it('L5-deny-outsider-add: a non-member cannot add a task to someone else\'s shared list', async () => {
+    await seedShared();
+    await assertFails(setDoc(doc(authed('mallory'), P(T('x1'))), {
+      title: 'spam', list_id: 'list1', members: ['mallory', 'alice', 'bob'], is_shared: true,
+    }));
+    await assertFails(setDoc(doc(authed('mallory'), P(T('x2'))), {
+      title: 'spam', list_id: 'list1', members: ['mallory'], is_shared: true,
+    }));
+  });
+  it('L5-deny-add-wrong-members: a collaborator cannot add a task whose members drop the owner', async () => {
+    await seedShared();
+    await assertFails(setDoc(doc(authed('bob'), P(T('x3'))), {
+      title: 'hidden from owner', list_id: 'list1', members: ['bob'], is_shared: true,
+    }));
+    await assertFails(setDoc(doc(authed('bob'), P(T('x4'))), {
+      title: 'leak', list_id: 'list1', members: ['alice', 'bob', 'mallory'], is_shared: true,
+    }));
+  });
+  it('L5-deny-task-drop-owner: a collaborator cannot remove the owner from a task', async () => {
+    await seedShared();
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { members: ['bob'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { members: ['alice', 'bob', 'mallory'] }));
+  });
+  it('L5-deny-list-drop-owner: a collaborator cannot remove the owner from the list', async () => {
+    await seedShared();
+    await assertFails(updateDoc(doc(authed('bob'), P(L)), { members: ['bob'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(L)), { owner_id: 'bob' }));
+  });
+  it('L5-deny-removed-collaborator: a removed collaborator cannot add or edit tasks', async () => {
+    await seedShared();
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(setDoc(doc(authed('bob'), P(T('x5'))), {
+      title: 'still here', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    // t1 still carries bob until the owner's follow-up batch; the list decides.
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { completed: true }));
+  });
+  it('L5-deny-move-task: a collaborator cannot move the owner\'s task into a list they control', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P('sharedLists/list2')), { title: 'Mine', owner_id: 'bob', members: ['bob'], is_shared: true }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2', members: ['bob'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2' }));
+    const t1 = (await getDoc(doc(authed('alice'), P(T('t1'))))).data();
+    if (t1.list_id !== 'list1' || !t1.members.includes('alice')) throw new Error('task was moved');
+  });
+  it('L5-deny-removed-move: a removed collaborator cannot rescue a task by moving it', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P('sharedLists/list2')), { title: 'Mine', owner_id: 'bob', members: ['bob'], is_shared: true }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(updateDoc(doc(authed('bob'), P(T('t1'))), { list_id: 'list2', members: ['bob'] }));
+  });
+  it('L5-deny-removed-delete: a removed collaborator cannot delete tasks even if the task still lists them', async () => {
+    await seedShared();
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(deleteDoc(doc(authed('bob'), P(T('t1')))));
+  });
+  it('L5-deny-removed-read: a removed collaborator cannot read tasks even if the task still lists them', async () => {
+    await seedShared();
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertFails(getDoc(doc(authed('bob'), P(T('t1')))));
+  });
+  it('L5-allow-atomic-remove: owner removes a collaborator from the list and every task in one batch', async () => {
+    await seedShared();
+    await assertSucceeds(setDoc(doc(authed('bob'), P(T('t2'))), {
+      title: 'Eggs', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    const snap = await assertSucceeds(getDocs(query(
+      collection(authed('alice'), P('sharedTasks')),
+      where('list_id', '==', 'list1'),
+      where('members', 'array-contains', 'alice'),
+    )));
+    if (snap.size !== 2) throw new Error(`expected 2 tasks, got ${snap.size}`);
+    const rm = writeBatch(authed('alice'));
+    rm.update(doc(authed('alice'), P(L)), { members: ['alice'] });
+    snap.docs.forEach((d) => rm.update(d.ref, { members: ['alice'] }));
+    await assertSucceeds(rm.commit());
+    const left = await getDocs(query(
+      collection(authed('bob'), P('sharedTasks')),
+      where('members', 'array-contains', 'bob'),
+    ));
+    if (left.size !== 0) throw new Error(`removed collaborator still sees ${left.size} task(s)`);
+    await assertSucceeds(getDoc(doc(authed('alice'), P(T('t1')))));
+    await assertSucceeds(deleteDoc(doc(authed('alice'), P(T('t2')))));
+  });
+  it('L5-deny-overlap-remove-restore: overlapping removals never restore a removed collaborator', async () => {
+    const b = writeBatch(authed('alice'));
+    b.set(doc(authed('alice'), P(L)), { title: 'Groceries', owner_id: 'alice', members: ['alice', 'bob', 'carol'], is_shared: true });
+    b.set(doc(authed('alice'), P(T('t1'))), { title: 'Milk', list_id: 'list1', members: ['alice', 'bob', 'carol'], is_shared: true });
+    await assertSucceeds(b.commit());
+    // Two Remove clicks from the same stale client snapshot: bob, then carol.
+    const stale = ['alice', 'bob', 'carol'];
+    await removeSharedListMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'bob', knownMembers: stale });
+    await removeSharedListMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'carol', knownMembers: stale });
+    const list = (await getDoc(doc(authed('alice'), P(L)))).data();
+    if (list.members.includes('bob') || list.members.includes('carol')) {
+      throw new Error(`list members after both removals: ${list.members.join(',')}`);
+    }
+    await assertFails(getDoc(doc(authed('bob'), P(T('t1')))));
+    await assertFails(getDoc(doc(authed('carol'), P(T('t1')))));
+  });
+  it('L5-sweep-task-created-during-remove: a task added mid-removal is swept so list queries drop the removed user', async () => {
+    await seedShared();
+    // bob adds t2 after the owner's removal query ran, so the batch missed it.
+    await assertSucceeds(setDoc(doc(authed('bob'), P(T('t2'))), {
+      title: 'Eggs', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice'] }));
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(T('t1'))), { members: ['alice'] }));
+    await sweepRemovedSharedMember({ db: authed('alice'), appId: APP, listId: 'list1', ownerUid: 'alice', memberUid: 'bob' });
+    const left = await getDocs(query(
+      collection(authed('bob'), P('sharedTasks')),
+      where('members', 'array-contains', 'bob'),
+    ));
+    if (left.size !== 0) throw new Error(`removed collaborator still sees ${left.size} task(s) in list queries`);
+  });
+  it('L5-allow-app-paths: share, collaborator adds + completes, owner adds/removes members', async () => {
+    // migrateListToShared: list + tasks in one batch.
+    await seedShared();
+    // Collaborator adds a task (members copied from the list) and completes one.
+    await assertSucceeds(setDoc(doc(authed('bob'), P(T('t2'))), {
+      title: 'Eggs', list_id: 'list1', members: ['alice', 'bob'], is_shared: true,
+    }));
+    await assertSucceeds(updateDoc(doc(authed('bob'), P(T('t1'))), { completed: true }));
+    // handleAddShareMember: list update, then a task batch with the new members.
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice', 'bob', 'carol'] }));
+    const add = writeBatch(authed('alice'));
+    add.update(doc(authed('alice'), P(T('t1'))), { members: ['alice', 'bob', 'carol'] });
+    add.update(doc(authed('alice'), P(T('t2'))), { members: ['alice', 'bob', 'carol'] });
+    await assertSucceeds(add.commit());
+    await assertSucceeds(getDoc(doc(authed('carol'), P(T('t1')))));
+    // handleRemoveShareMember: list update, then tasks.
+    await assertSucceeds(updateDoc(doc(authed('alice'), P(L)), { members: ['alice', 'carol'] }));
+    const rm = writeBatch(authed('alice'));
+    rm.update(doc(authed('alice'), P(T('t1'))), { members: ['alice', 'carol'] });
+    rm.update(doc(authed('alice'), P(T('t2'))), { members: ['alice', 'carol'] });
+    await assertSucceeds(rm.commit());
+    // migrateListToPersonal: delete list + tasks in one batch.
+    const back = writeBatch(authed('alice'));
+    back.delete(doc(authed('alice'), P(T('t1'))));
+    back.delete(doc(authed('alice'), P(T('t2'))));
+    back.delete(doc(authed('alice'), P(L)));
+    await assertSucceeds(back.commit());
   });
 });
 
@@ -557,6 +719,43 @@ describe('reopened runs keep their history (B0 bypass fix)', () => {
     await assertSucceeds(setDoc(doc(authed('t1'), P('stores/s1/runs/r9/responses/a')), { answered: true }));
     await assertSucceeds(deleteDoc(doc(authed('m1'), P('stores/s1/runs/r9/responses/a'))));
     await assertSucceeds(deleteDoc(doc(authed('m1'), P('stores/s1/runs/r9'))));
+  });
+});
+
+// L4 — verified covered by L1 (2026-12-13); locked in here so it stays covered.
+describe('L4: submitted outcome is locked without a reopen write', () => {
+  it('L4: manager cannot change outcome of a submitted run without a reopen write', async () => {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    const RUN = P('stores/s1/runs/r1');
+    await assertSucceeds(setDoc(doc(authed('t1'), RUN), {
+      type: 'closing', status: 'active', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+    await assertSucceeds(updateDoc(doc(authed('t1'), RUN), {
+      status: 'submitted', submitted_at: 1000, submitted_by: 't1', outcome: { code: 'not_ready' },
+    }));
+    for (const uid of ['m1', 'owner-1']) {
+      // Outcome only.
+      await assertFails(updateDoc(doc(authed(uid), RUN), { outcome: { code: 'ready' } }));
+      // Outcome + re-attribution, posing as a fresh submission.
+      await assertFails(updateDoc(doc(authed(uid), RUN), {
+        status: 'submitted', submitted_at: 2000, submitted_by: uid, outcome: { code: 'ready' },
+      }));
+      // Outcome smuggled into the reopen write itself.
+      await assertFails(updateDoc(doc(authed(uid), RUN), {
+        status: 'in_progress', reopen_reason: 'fix', outcome: { code: 'ready' },
+        reopen_history: [await reopenEntryFor(doc(authed(uid), RUN), uid)],
+      }));
+    }
+    const after = (await getDoc(doc(authed('m1'), RUN))).data();
+    if (after.outcome.code !== 'not_ready' || after.status !== 'submitted') throw new Error('outcome changed');
+    // Legitimate path: reopen (recording the prior outcome), then resubmit.
+    await assertSucceeds(updateDoc(doc(authed('m1'), RUN), {
+      status: 'in_progress', reopen_reason: 'fix',
+      reopen_history: [await reopenEntryFor(doc(authed('m1'), RUN), 'm1')],
+    }));
+    await assertSucceeds(updateDoc(doc(authed('m1'), RUN), {
+      status: 'submitted', submitted_at: 3000, submitted_by: 'm1', outcome: { code: 'ready' },
+    }));
   });
 });
 
