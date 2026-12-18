@@ -7,7 +7,7 @@
     "build": "bun run clear-cache && vite build",
     "prod": "bun run build && NODE_ENV=production bun run server.ts",
     "preview": "bun run vite preview",
-    "test": "bun test tests/storeOpsLogic.test.ts tests/templates.test.ts tests/noAnonymousAuth.test.ts",
+    "test": "bun test tests/storeOpsLogic.test.ts tests/templates.test.ts tests/noAnonymousAuth.test.ts tests/clientError.test.ts",
     "test:all": "bun run test && bun run test:emulator",
     "test:rules": "bunx firebase-tools emulators:exec --project loop-emulator --only firestore \"bun test tests/rules.test.mjs\"",
     "test:multiuser": "bunx firebase-tools emulators:exec --project loop-emulator --only firestore,auth \"bun test tests/multiuser.test.mjs\"",

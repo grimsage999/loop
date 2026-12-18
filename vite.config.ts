@@ -2,8 +2,20 @@ import path from "path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { execSync } from "child_process";
+
+function appVersion(): string {
+  try {
+    return execSync("git rev-parse --short HEAD", { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "dev";
+  }
+}
 
 export default defineConfig({
+  define: {
+    __LOOP_APP_VERSION__: JSON.stringify(appVersion()),
+  },
   plugins: [
     // React Compiler auto-memoizes components: skip hand-written useMemo/useCallback.
     react({
