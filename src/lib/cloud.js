@@ -28,6 +28,7 @@ import {
   query,
   where,
   arrayRemove,
+  arrayUnion,
   updateDoc,
 } from 'firebase/firestore';
 
@@ -305,13 +306,15 @@ function sharedListTasksQuery(db, appId, listId, ownerUid) {
 }
 
 // Issue handoff writes (L7). Each takes the issue as the caller last saw it
-// (`issue`) and appends one entry to its `updates` history.
+// (`issue`) and appends one entry to its history with arrayUnion, which the
+// server applies to the current document: two people acting on the same
+// stale snapshot both keep their entry (rules make history append-only).
 export function issueDoc(db, appId, storeId, issueId) {
   return doc(db, 'artifacts', appId, 'stores', storeId, 'issues', issueId);
 }
 
-function appendIssueHistory(issue, field, entry) {
-  return [...(issue[field] || []), entry];
+function appendIssueHistory(entry) {
+  return arrayUnion(entry);
 }
 
 export function acknowledgeIssue({ db, appId, issue, uid, actorName, now = new Date().toISOString() }) {
@@ -320,7 +323,7 @@ export function acknowledgeIssue({ db, appId, issue, uid, actorName, now = new D
     acknowledged_by: actorName,
     acknowledged_by_uid: uid,
     acknowledged_at: now,
-    updates: appendIssueHistory(issue, 'updates', {
+    updates: appendIssueHistory({
       id: `upd-ack-${Date.now()}`,
       author_name: actorName,
       text: 'Acknowledged handoff from previous shift.',
@@ -331,7 +334,7 @@ export function acknowledgeIssue({ db, appId, issue, uid, actorName, now = new D
 
 export function addIssueUpdate({ db, appId, issue, actorName, text, now = new Date().toISOString() }) {
   return updateDoc(issueDoc(db, appId, issue.store_id, issue.id), {
-    updates: appendIssueHistory(issue, 'updates', {
+    updates: appendIssueHistory({
       id: `upd-${Date.now()}`,
       author_name: actorName,
       text,
@@ -348,7 +351,7 @@ export function resolveIssue({ db, appId, issue, uid, actorName, note, nowMs = D
     resolved_at: nowMs,
     resolved_note: note,
     resolution_note: note,
-    updates: appendIssueHistory(issue, 'updates', {
+    updates: appendIssueHistory({
       id: `upd-res-${nowMs}`,
       author_name: actorName,
       text: `Resolved: ${note}`,
@@ -364,7 +367,7 @@ export function reopenIssue({ db, appId, issue, uid, actorName, reason, now = ne
     resolved_by_name: null,
     resolved_at: null,
     reopened_reason: reason,
-    reopen_history: appendIssueHistory(issue, 'reopen_history', {
+    reopen_history: appendIssueHistory({
       reopened_at: now,
       reopened_by: actorName,
       reopened_by_uid: uid,
@@ -372,7 +375,7 @@ export function reopenIssue({ db, appId, issue, uid, actorName, reason, now = ne
       previous_resolved_at: issue.resolved_at ?? null,
       previous_resolution_note: issue.resolution_note || issue.resolved_note || null,
     }),
-    updates: appendIssueHistory(issue, 'updates', {
+    updates: appendIssueHistory({
       id: `upd-reopen-${Date.now()}`,
       author_name: actorName,
       text: `Reopened issue: ${reason}`,

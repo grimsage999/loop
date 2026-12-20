@@ -362,7 +362,19 @@ service cloud.firestore {
       // State machine: open -> in_progress (acknowledge, any member);
       // open|in_progress -> resolved (owner/manager, attributed note);
       // resolved -> open (owner/manager, recorded reason).
+      // L7: issue history is append-only. Existing entries stay byte-identical
+      // and in order; new entries may only be added after them.
+      function historyAppendOnly(field) {
+        let oldList = resource.data.get(field, []);
+        let newList = request.resource.data.get(field, []);
+        return newList is list
+          && newList.size() >= oldList.size()
+          && (oldList.size() == 0 || newList[0:oldList.size()] == oldList);
+      }
+
       allow update: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
+        && historyAppendOnly('updates')
+        && historyAppendOnly('reopen_history')
         && (
           // Acknowledgment / assignment / note updates: any member.
           // ('Seen' moves open -> in_progress without resolving anything.)
