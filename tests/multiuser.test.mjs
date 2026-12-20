@@ -14,6 +14,7 @@ import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut }
 import {
   createStoreWithOwner, createInvite, redeemInvite, joinStoreWithInvite, removeStoreMember, mirrorId,
   saveTemplateVersion, createTemplate, deleteCustomTemplate,
+  acknowledgeIssue, addIssueUpdate, resolveIssue, reopenIssue,
 } from '../src/lib/cloud.js';
 import {
   starterTemplatesFor, resolveStoreTemplates, buildNextVersion, newCustomTemplate, duplicateTemplate,
@@ -222,6 +223,53 @@ describe('two-account store collaboration', () => {
     // Unknown token surfaces as not-found, not a rules error.
     await expect(joinStoreWithInvite({ db: invitee.db, appId: APP, uid: inviteeUid, token: 'no-such-token' }))
       .rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  // L7: two people act on the same issue from the same snapshot (the opener
+  // acknowledges while the manager adds a note). Both entries must persist.
+  test('L7: concurrent acknowledge + comment from stale snapshots both persist', async () => {
+    const owner = makeUserClient('owner-l7');
+    const member = makeUserClient('member-l7');
+    const ownerUid = await signUp(owner);
+    const memberUid = await signUp(member);
+    const storeId = 's-l7';
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+    await joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token });
+
+    const ref = await assertSucceeds(addDoc(collection(member.db, 'artifacts', APP, 'stores', storeId, 'issues'), {
+      store_id: storeId, created_by: memberUid, status: 'open', blocking: true, title: 'Freezer warm',
+      resolution_note: '', resolved_by: null, resolved_at: null, reopen_history: [],
+      updates: [{ id: 'upd-0', author_name: 'Closer', text: 'Logged at close', created_at: '2026-12-19T03:00:00Z' }],
+    }));
+    const snap = (await getDoc(ref)).data();
+    const issue = { id: ref.id, ...snap };
+
+    // Both clients write from the same snapshot, in either order.
+    await assertSucceeds(acknowledgeIssue({ db: member.db, appId: APP, issue, uid: memberUid, actorName: 'Opener' }));
+    await assertSucceeds(addIssueUpdate({ db: owner.db, appId: APP, issue, actorName: 'Manager', text: 'Tech booked for 10am' }));
+    await assertSucceeds(addIssueUpdate({ db: member.db, appId: APP, issue, actorName: 'Opener', text: 'Moved stock to cooler 2' }));
+
+    const after = (await getDoc(ref)).data();
+    expect(after.status).toBe('in_progress');
+    expect(after.acknowledged_by_uid).toBe(memberUid);
+    const texts = after.updates.map((u) => u.text);
+    expect(texts[0]).toBe('Logged at close');
+    expect(texts).toContain('Acknowledged handoff from previous shift.');
+    expect(texts).toContain('Tech booked for 10am');
+    expect(texts).toContain('Moved stock to cooler 2');
+    expect(texts.length).toBe(4);
+
+    // Resolve + reopen from the stale snapshot still keep every earlier entry.
+    await assertSucceeds(resolveIssue({ db: owner.db, appId: APP, issue: { ...issue, status: 'in_progress' }, uid: ownerUid, actorName: 'Manager', note: 'Compressor replaced' }));
+    const resolved = { id: ref.id, ...(await getDoc(ref)).data() };
+    await assertSucceeds(addIssueUpdate({ db: member.db, appId: APP, issue, actorName: 'Opener', text: 'Still cold at noon' }));
+    await assertSucceeds(reopenIssue({ db: owner.db, appId: APP, issue: resolved, uid: ownerUid, actorName: 'Manager', reason: 'Warm again' }));
+    const final = (await getDoc(ref)).data();
+    expect(final.status).toBe('open');
+    expect(final.updates.length).toBe(7);
+    expect(final.updates.map((u) => u.text)).toContain('Still cold at noon');
+    expect(final.reopen_history.length).toBe(1);
   });
 
   // Que Q8: an owner edits the closing checklist, a new run sees the new
