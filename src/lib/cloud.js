@@ -225,6 +225,18 @@ export async function joinStoreWithInvite({ db, appId, uid, token, displayName =
   return { storeId: invite.store_id, role: invite.role || 'team', storeName };
 }
 
+// L9: the app listens to recent runs only, never a store's whole history.
+// Two single-field queries (no composite index): runs on/after `cutoff`, and
+// any still-open run regardless of date so an unfinished closing never drops
+// out of view. Callers merge the two result sets by doc ID.
+export function recentRunsQueries({ db, appId, storeId, cutoff }) {
+  const runsCol = collection(db, 'artifacts', appId, 'stores', storeId, 'runs');
+  return [
+    query(runsCol, where('operational_date', '>=', cutoff)),
+    query(runsCol, where('status', 'in', ['in_progress', 'active'])),
+  ];
+}
+
 // Removes a member: deletes membership + mirror in one batch (owner/manager only).
 export function removeStoreMember({ db, appId, storeId, uid }) {
   const batch = writeBatch(db);

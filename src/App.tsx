@@ -21,9 +21,11 @@ import {
   getDocs,
   getDoc,
   arrayUnion,
+  type Query,
 } from 'firebase/firestore';
 import {
   getTodayLocalYYYYMMDD,
+  recentRunsCutoff,
   getOperationalDateInTimezone,
   formatOperationalDateDisplay,
   isItemResponseUnfavorable,
@@ -66,6 +68,7 @@ import {
   createTemplate,
   deleteCustomTemplate,
   removeSharedListMember,
+  recentRunsQueries,
 } from './lib/cloud';
 import { signOutUser } from './lib/auth';
 import {
@@ -1151,14 +1154,24 @@ export default function App() {
         });
       };
 
-      unsubs.push(
+      const runQueries: Query[] = recentRunsQueries({
+        db,
+        appId,
+        storeId: store_id,
+        cutoff: recentRunsCutoff(getTodayLocalYYYYMMDD()),
+      });
+      const runMapsByQuery: Array<Record<string, any>> = runQueries.map(() => ({}));
+      runQueries.forEach((runQuery, queryIdx) => unsubs.push(
         onSnapshot(
-          collection(db, 'artifacts', appId, 'stores', store_id, 'runs'),
+          runQuery,
           (snapshot) => {
-            const nextMap: Record<string, any> = {};
+            const queryMap: Record<string, any> = {};
             snapshot.docs.forEach((d) => {
-              const rId = d.id;
-              nextMap[rId] = { id: rId, ...d.data() };
+              queryMap[d.id] = { id: d.id, ...d.data() };
+            });
+            runMapsByQuery[queryIdx] = queryMap;
+            const nextMap: Record<string, any> = Object.assign({}, ...runMapsByQuery);
+            Object.keys(nextMap).forEach((rId) => {
               if (!respUnsubs[rId]) {
                 respUnsubs[rId] = onSnapshot(
                   collection(db, 'artifacts', appId, 'stores', store_id, 'runs', rId, 'responses'),
@@ -1190,7 +1203,7 @@ export default function App() {
             console.error(`Error syncing runs for store ${store_id}:`, err);
           }
         )
-      );
+      ));
       unsubs.push(() => {
         Object.values(respUnsubs).forEach((u) => u());
       });

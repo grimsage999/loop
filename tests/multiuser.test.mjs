@@ -13,7 +13,7 @@ import {
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   createStoreWithOwner, createInvite, redeemInvite, joinStoreWithInvite, removeStoreMember, mirrorId,
-  saveTemplateVersion, createTemplate, deleteCustomTemplate,
+  saveTemplateVersion, createTemplate, deleteCustomTemplate, recentRunsQueries,
 } from '../src/lib/cloud.js';
 import {
   starterTemplatesFor, resolveStoreTemplates, buildNextVersion, newCustomTemplate, duplicateTemplate,
@@ -222,6 +222,50 @@ describe('two-account store collaboration', () => {
     // Unknown token surfaces as not-found, not a rules error.
     await expect(joinStoreWithInvite({ db: invitee.db, appId: APP, uid: inviteeUid, token: 'no-such-token' }))
       .rejects.toMatchObject({ code: 'not-found' });
+  });
+
+  test('L9: recent-runs queries return recent + still-open runs only, and pass rules for a team member', async () => {
+    const owner = makeUserClient('owner-l9');
+    const member = makeUserClient('member-l9');
+    const ownerUid = await signUp(owner);
+    const memberUid = await signUp(member);
+    const storeId = 's-l9';
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+    await joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token });
+
+    const runsCol = collection(owner.db, 'artifacts', APP, 'stores', storeId, 'runs');
+    const mk = async (id, operational_date, submit) => {
+      await assertSucceeds(setDoc(doc(runsCol, id), {
+        store_id: storeId, type: 'closing', status: 'in_progress', started_by: ownerUid,
+        operational_date, responses: {},
+      }));
+      if (submit) {
+        await assertSucceeds(updateDoc(doc(runsCol, id), {
+          status: 'submitted', submitted_at: `${operational_date}T23:00:00Z`, submitted_by: ownerUid,
+          outcome: { code: 'ready', label: 'Ready' },
+        }));
+      }
+    };
+    await mk('old-submitted', '2026-10-01', true);
+    await mk('old-open', '2026-10-02', false);
+    await mk('cutoff-day', '2026-12-06', true);
+    await mk('today', '2026-12-21', true);
+
+    const cutoff = '2026-12-06';
+    for (const client of [owner, member]) {
+      const snaps = await Promise.all(
+        recentRunsQueries({ db: client.db, appId: APP, storeId, cutoff }).map((q) => assertSucceeds(getDocs(q)))
+      );
+      const ids = new Set(snaps.flatMap((s) => s.docs.map((d) => d.id)));
+      expect([...ids].sort()).toEqual(['cutoff-day', 'old-open', 'today']);
+    }
+
+    const outsider = makeUserClient('outsider-l9');
+    await signUp(outsider);
+    for (const q of recentRunsQueries({ db: outsider.db, appId: APP, storeId, cutoff })) {
+      await assertFails(getDocs(q));
+    }
   });
 
   // Que Q8: an owner edits the closing checklist, a new run sees the new
