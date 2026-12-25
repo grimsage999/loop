@@ -3,6 +3,7 @@ import type { ViteDevServer } from "vite";
 import { createServer as createViteServer } from "vite";
 import config from "./zosite.json";
 import { Hono } from "hono";
+import { createClientErrorHandler } from "./backend-lib/clientError";
 
 // AI agents: read README.md for navigation and contribution guidance.
 type Mode = "development" | "production";
@@ -110,6 +111,9 @@ if (gateEnabled) {
   });
 }
 // ---- End pilot access gate ----
+
+// L37: client error beacon (sanitized, 2 KB cap, ~20/min per IP).
+app.post("/api/client-error", createClientErrorHandler());
 
 if (mode === "production") {
   configureProduction(app);
