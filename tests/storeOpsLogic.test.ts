@@ -10,6 +10,8 @@ import {
   runShortLabel,
   isItemResponseUnfavorable,
   getOperationalDateInTimezone,
+  recentRunsCutoff,
+  RECENT_RUN_DAYS,
   issueSyncPatch,
   freshIssueSyncPatch,
   RESOLVED_ISSUE_PROTECTED_FIELDS,
@@ -311,5 +313,22 @@ describe('freshIssueSyncPatch (L3: stale cache must not drop the answer)', () =>
     const out = await freshIssueSyncPatch('resolved', async () => { throw new Error('offline'); }, patch);
     expect(out).toEqual({ linked_run_ids: ['r1'], blocking: true });
     expect(await freshIssueSyncPatch('open', async () => undefined, patch)).toEqual(patch);
+  });
+});
+
+describe('recentRunsCutoff (L9: load only recent runs)', () => {
+  test('default window is 14 days plus one day of timezone slack', () => {
+    expect(RECENT_RUN_DAYS).toBe(14);
+    expect(recentRunsCutoff('2026-12-21')).toBe('2026-12-06');
+  });
+  test('crosses month and year boundaries', () => {
+    expect(recentRunsCutoff('2026-03-01')).toBe('2026-02-14');
+    expect(recentRunsCutoff('2027-01-05')).toBe('2026-12-21');
+    expect(recentRunsCutoff('2028-03-01', 1)).toBe('2028-02-28');
+  });
+  test('cutoff compares correctly as a YYYY-MM-DD string', () => {
+    const cutoff = recentRunsCutoff('2026-12-21');
+    expect('2026-12-06' >= cutoff).toBe(true);
+    expect('2026-12-05' >= cutoff).toBe(false);
   });
 });
