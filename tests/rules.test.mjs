@@ -1109,10 +1109,53 @@ describe('L3: issue integrity', () => {
     }));
     // Managers may still correct a resolved issue's details; team may add a note.
     await assertSucceeds(updateDoc(doc(authed('m1'), P(ISSUE)), { resolution_note: 'fixed (compressor)' }));
-    await assertSucceeds(updateDoc(doc(authed('t1'), P(ISSUE)), { updates: [{ text: 'confirmed cold' }] }));
+    await assertSucceeds(updateDoc(doc(authed('t1'), P(ISSUE)), { updates: [{ text: 'on it' }, { text: 'confirmed cold' }] }));
     await assertSucceeds(updateDoc(doc(authed('owner-1'), P(ISSUE)), {
       status: 'open', reopened_reason: 'warm again', resolved_by: null, resolved_at: null,
     }));
+  });
+});
+
+// L7 — issue history is append-only: entries can be added, never rewritten
+// or removed, by any role.
+describe('L7: issue history is append-only', () => {
+  const ISSUE = 'stores/s1/issues/h1';
+  const E1 = { id: 'u1', author_name: 'Closer', text: 'Logged at close', created_at: 'a' };
+  const E2 = { id: 'u2', author_name: 'Opener', text: 'Seen', created_at: 'b' };
+  async function seed(extra = {}) {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    await assertSucceeds(setDoc(doc(authed('t1'), P(ISSUE)), {
+      title: 'Freezer warm', status: 'open', store_id: 's1', created_by: 't1', updates: [E1, E2], ...extra,
+    }));
+  }
+  it('L7-deny-truncate-updates: nobody can drop history entries', async () => {
+    await seed();
+    for (const uid of ['t1', 'm1', 'owner-1']) {
+      await assertFails(updateDoc(doc(authed(uid), P(ISSUE)), { updates: [] }));
+      await assertFails(updateDoc(doc(authed(uid), P(ISSUE)), { updates: [E1] }));
+    }
+  });
+  it('L7-deny-rewrite-updates: nobody can edit an existing entry', async () => {
+    await seed();
+    for (const uid of ['t1', 'm1', 'owner-1']) {
+      await assertFails(updateDoc(doc(authed(uid), P(ISSUE)), {
+        updates: [E1, { ...E2, text: 'Never saw it' }, { id: 'u3', text: 'x' }],
+      }));
+    }
+  });
+  it('L7-deny-rewrite-reopen-history: reopen_history keeps its old entries', async () => {
+    await seed({ reopen_history: [{ reason: 'r1', reopened_by_uid: 'm1' }] });
+    await assertFails(updateDoc(doc(authed('m1'), P(ISSUE)), { reopen_history: [] }));
+    await assertFails(updateDoc(doc(authed('owner-1'), P(ISSUE)), { reopen_history: [{ reason: 'edited', reopened_by_uid: 'm1' }] }));
+  });
+  it('L7-deny-delete-updates-field: deleting the history field is denied', async () => {
+    await seed();
+    await assertFails(updateDoc(doc(authed('m1'), P(ISSUE)), { updates: null }));
+  });
+  it('L7-allow-append: any member appends; a new issue may start with history', async () => {
+    await seed();
+    await assertSucceeds(updateDoc(doc(authed('t1'), P(ISSUE)), { updates: [E1, E2, { id: 'u3', text: 'on it' }] }));
+    await assertSucceeds(updateDoc(doc(authed('m1'), P(ISSUE)), { assignee_name: 'Sam' }));
   });
 });
 

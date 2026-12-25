@@ -2,8 +2,11 @@ import React from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles.css";
+import { installErrorBeacon } from "./lib/errorBeacon";
 
 // AI agents: read README.md for navigation and contribution guidance.
+installErrorBeacon();
+
 const container = document.getElementById("root");
 
 if (!container) {

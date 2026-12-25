@@ -69,6 +69,10 @@ import {
   deleteCustomTemplate,
   removeSharedListMember,
   recentRunsQueries,
+  acknowledgeIssue,
+  addIssueUpdate,
+  resolveIssue,
+  reopenIssue,
 } from './lib/cloud';
 import { signOutUser } from './lib/auth';
 import {
@@ -2483,7 +2487,7 @@ export default function App() {
       if (isLocalMode) {
         setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
       } else {
-        await updateDoc(doc(db, 'artifacts', appId, 'stores', sid, 'issues', issueId), updates);
+        await acknowledgeIssue({ db, appId, issue: target, uid: user.uid, actorName, now });
       }
       showToast('Acknowledged handoff ("Seen" — issue remains active until resolved)');
     } catch (err) {
@@ -2556,9 +2560,7 @@ export default function App() {
           prev.map((i) => (i.id === issueId ? { ...i, updates: nextUpdates } : i))
         );
       } else {
-        await updateDoc(doc(db, 'artifacts', appId, 'stores', sid, 'issues', issueId), {
-          updates: nextUpdates,
-        });
+        await addIssueUpdate({ db, appId, issue: target, actorName, text: noteText.trim(), now });
       }
       showToast('Added shift update');
     } catch (err) {
@@ -2606,7 +2608,7 @@ export default function App() {
       if (isLocalMode) {
         setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
       } else {
-        await updateDoc(doc(db, 'artifacts', appId, 'stores', sid, 'issues', issueId), updates);
+        await resolveIssue({ db, appId, issue: target, uid: user.uid, actorName, note: cleanNote, nowMs });
       }
       showToast('Issue resolved — history and run links preserved');
     } catch (err) {
@@ -2661,7 +2663,7 @@ export default function App() {
       if (isLocalMode) {
         setIssues((prev) => prev.map((i) => (i.id === issueId ? { ...i, ...updates } : i)));
       } else {
-        await updateDoc(doc(db, 'artifacts', appId, 'stores', sid, 'issues', issueId), updates);
+        await reopenIssue({ db, appId, issue: target, uid: user.uid, actorName, reason: cleanReason, now });
       }
       showToast('Reopened issue and restored active tracking');
     } catch (err) {
