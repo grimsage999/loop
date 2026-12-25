@@ -28,6 +28,8 @@ import {
   query,
   where,
   arrayRemove,
+  arrayUnion,
+  updateDoc,
 } from 'firebase/firestore';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
@@ -301,4 +303,83 @@ function sharedListTasksQuery(db, appId, listId, ownerUid) {
     where('list_id', '==', listId),
     where('members', 'array-contains', ownerUid)
   );
+}
+
+// Issue handoff writes (L7). Each takes the issue as the caller last saw it
+// (`issue`) and appends one entry to its history with arrayUnion, which the
+// server applies to the current document: two people acting on the same
+// stale snapshot both keep their entry (rules make history append-only).
+export function issueDoc(db, appId, storeId, issueId) {
+  return doc(db, 'artifacts', appId, 'stores', storeId, 'issues', issueId);
+}
+
+function appendIssueHistory(entry) {
+  return arrayUnion(entry);
+}
+
+export function acknowledgeIssue({ db, appId, issue, uid, actorName, now = new Date().toISOString() }) {
+  return updateDoc(issueDoc(db, appId, issue.store_id, issue.id), {
+    status: issue.status === 'open' ? 'in_progress' : issue.status,
+    acknowledged_by: actorName,
+    acknowledged_by_uid: uid,
+    acknowledged_at: now,
+    updates: appendIssueHistory({
+      id: `upd-ack-${Date.now()}`,
+      author_name: actorName,
+      text: 'Acknowledged handoff from previous shift.',
+      created_at: now,
+    }),
+  });
+}
+
+export function addIssueUpdate({ db, appId, issue, actorName, text, now = new Date().toISOString() }) {
+  return updateDoc(issueDoc(db, appId, issue.store_id, issue.id), {
+    updates: appendIssueHistory({
+      id: `upd-${Date.now()}`,
+      author_name: actorName,
+      text,
+      created_at: now,
+    }),
+  });
+}
+
+export function resolveIssue({ db, appId, issue, uid, actorName, note, nowMs = Date.now() }) {
+  return updateDoc(issueDoc(db, appId, issue.store_id, issue.id), {
+    status: 'resolved',
+    resolved_by: uid,
+    resolved_by_name: actorName,
+    resolved_at: nowMs,
+    resolved_note: note,
+    resolution_note: note,
+    updates: appendIssueHistory({
+      id: `upd-res-${nowMs}`,
+      author_name: actorName,
+      text: `Resolved: ${note}`,
+      created_at: new Date(nowMs).toISOString(),
+    }),
+  });
+}
+
+export function reopenIssue({ db, appId, issue, uid, actorName, reason, now = new Date().toISOString() }) {
+  return updateDoc(issueDoc(db, appId, issue.store_id, issue.id), {
+    status: 'open',
+    resolved_by: null,
+    resolved_by_name: null,
+    resolved_at: null,
+    reopened_reason: reason,
+    reopen_history: appendIssueHistory({
+      reopened_at: now,
+      reopened_by: actorName,
+      reopened_by_uid: uid,
+      reason,
+      previous_resolved_at: issue.resolved_at ?? null,
+      previous_resolution_note: issue.resolution_note || issue.resolved_note || null,
+    }),
+    updates: appendIssueHistory({
+      id: `upd-reopen-${Date.now()}`,
+      author_name: actorName,
+      text: `Reopened issue: ${reason}`,
+      created_at: now,
+    }),
+  });
 }
