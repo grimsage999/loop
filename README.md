@@ -53,13 +53,16 @@ not reachable, so a plain `bun test` can never silently report a fake pass.
 - `bun run test` — unit tests (domain logic, no emulators).
 - `bun run test:rules` — Firestore rules tests under the Firestore emulator.
 - `bun run test:multiuser` — multi-user integration tests under the
-  Firestore **and** Auth emulators (`firebase-tools` must be installed).
+  Firestore **and** Auth emulators (run `bun install` first).
 - `bun run test:emulator` — both emulator suites together.
+- The emulator scripts run the project's own `firebase` binary (`firebase-tools` 13.35.1 in
+  `bun.lock`, works on Java 17). Don't switch them to `bunx firebase-tools`: without a local
+  install it silently downloads the latest version, which needs a newer Java.
 - `bun run verify` — build + unit + emulator suites. It does **not** include
   the TypeScript check; run `bun run type-check` separately.
 
-Missing tooling fails loudly with the command to install it; failures propagate
-as non-zero exits.
+Missing tooling fails loudly (`firebase: command not found` means run `bun install`);
+failures propagate as non-zero exits.
 
 ### Firebase configuration
 
