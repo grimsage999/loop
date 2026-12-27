@@ -107,6 +107,19 @@ export function getOperationalDateInTimezone(
   return getTodayLocalYYYYMMDD();
 }
 
+export const RECENT_RUN_DAYS = 14;
+
+/**
+ * Oldest operational_date (YYYY-MM-DD) the app loads runs for. One extra day
+ * of slack covers stores whose timezone is behind the device's.
+ */
+export function recentRunsCutoff(today: string, days: number = RECENT_RUN_DAYS): string {
+  const [y, m, d] = today.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  dt.setUTCDate(dt.getUTCDate() - (days + 1));
+  return dt.toISOString().slice(0, 10);
+}
+
 export function formatOperationalDateDisplay(yyyyMmDd?: string | null): string {
   if (!yyyyMmDd) return '';
   const [y, m, d] = yyyyMmDd.split('-').map(Number);
