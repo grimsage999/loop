@@ -8,14 +8,15 @@ import { readFileSync } from 'node:fs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs,
-  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc,
+  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc, onSnapshot,
 } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   createStoreWithOwner, createInvite, redeemInvite, joinStoreWithInvite, removeStoreMember, mirrorId,
-  saveTemplateVersion, createTemplate, deleteCustomTemplate, recentRunsQueries,
+  saveTemplateVersion, createTemplate, deleteCustomTemplate, recentRunsQueries, listenToRun,
   acknowledgeIssue, addIssueUpdate, resolveIssue, reopenIssue,
 } from '../src/lib/cloud.js';
+import { withOpenRun } from '../src/lib/storeOpsLogic.ts';
 import {
   starterTemplatesFor, resolveStoreTemplates, buildNextVersion, newCustomTemplate, duplicateTemplate,
 } from '../src/lib/templates.ts';
@@ -314,6 +315,69 @@ describe('two-account store collaboration', () => {
     for (const q of recentRunsQueries({ db: outsider.db, appId: APP, storeId, cutoff })) {
       await assertFails(getDocs(q));
     }
+  });
+
+  // L42: same live listeners as the app. A run dated before the cutoff is on
+  // screen; submitting it drops it from both queries, but it must stay loaded.
+  test('L42: submitting a run older than the cutoff keeps it loaded, with answers, through reopen', async () => {
+    const owner = makeUserClient('owner-l42');
+    const outsider = makeUserClient('outsider-l42');
+    const ownerUid = await signUp(owner);
+    await signUp(outsider);
+    const storeId = 's-l42';
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const runRef = doc(owner.db, 'artifacts', APP, 'stores', storeId, 'runs', 'old-run');
+    await assertSucceeds(setDoc(runRef, {
+      store_id: storeId, type: 'closing', status: 'in_progress', started_by: ownerUid,
+      operational_date: '2026-10-02', responses: {}, reopen_history: [],
+    }));
+    await assertSucceeds(setDoc(doc(runRef, 'responses', 'item-1'), { value: 'yes', updated_by: ownerUid }));
+
+    const waitFor = async (check) => {
+      for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 50));
+      expect(check()).toBe(true);
+    };
+    const maps = [{}, {}];
+    let openRun = null;
+    const synced = () => Object.values(Object.assign({}, ...maps));
+    const onScreen = () => withOpenRun(synced(), openRun, 'old-run').find((r) => r.id === 'old-run');
+    const unsubs = recentRunsQueries({ db: owner.db, appId: APP, storeId, cutoff: '2026-12-06' }).map((q, i) =>
+      onSnapshot(q, (s) => { maps[i] = Object.fromEntries(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); }));
+    unsubs.push(listenToRun({ db: owner.db, appId: APP, storeId, runId: 'old-run', onRun: (r) => { openRun = r; } }));
+    try {
+      await waitFor(() => synced().length === 1 && openRun !== null);
+
+      await assertSucceeds(updateDoc(runRef, {
+        status: 'submitted', submitted_at: '2026-12-28T03:00:00Z', submitted_by: ownerUid,
+        outcome: { code: 'ready', label: 'Ready' },
+      }));
+      await waitFor(() => synced().length === 0);
+      await waitFor(() => onScreen()?.status === 'submitted');
+      expect(onScreen().responses['item-1'].value).toBe('yes');
+
+      await assertSucceeds(updateDoc(runRef, {
+        status: 'in_progress',
+        reopen_history: [{
+          reopened_at: '2026-12-28T04:00:00Z', reopened_by_uid: ownerUid, reason: 'Fix count',
+          previous_outcome: { code: 'ready', label: 'Ready' },
+          previous_submitted_by: ownerUid, previous_submitted_at: '2026-12-28T03:00:00Z',
+        }],
+      }));
+      await waitFor(() => synced().length === 1 && onScreen()?.status === 'in_progress');
+    } finally {
+      unsubs.forEach((u) => u());
+    }
+
+    // Losing (or never having) access clears the run instead of leaving it up.
+    let denied = null;
+    let seen = 'unset';
+    const stop = listenToRun({
+      db: outsider.db, appId: APP, storeId, runId: 'old-run',
+      onRun: (r) => { seen = r; }, onError: (e) => { denied = e.code; },
+    });
+    await waitFor(() => denied === 'permission-denied');
+    expect(seen).toBe(null);
+    stop();
   });
 
   // Que Q8: an owner edits the closing checklist, a new run sees the new

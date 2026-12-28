@@ -120,6 +120,20 @@ export function recentRunsCutoff(today: string, days: number = RECENT_RUN_DAYS):
   return dt.toISOString().slice(0, 10);
 }
 
+/**
+ * Runs the app shows: the synced recent/open runs, plus the run on screen if it
+ * has dropped out of them (e.g. a run older than the cutoff was just submitted).
+ */
+export function withOpenRun<T extends { id: string }>(
+  syncedRuns: T[],
+  openRun: T | null,
+  activeRunId: string | null
+): T[] {
+  if (!openRun || openRun.id !== activeRunId) return syncedRuns;
+  if (syncedRuns.some((r) => r.id === openRun.id)) return syncedRuns;
+  return [...syncedRuns, openRun];
+}
+
 export function formatOperationalDateDisplay(yyyyMmDd?: string | null): string {
   if (!yyyyMmDd) return '';
   const [y, m, d] = yyyyMmDd.split('-').map(Number);
