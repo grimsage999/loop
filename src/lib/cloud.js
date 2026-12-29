@@ -269,6 +269,41 @@ export function listenToRun({ db, appId, storeId, runId, onRun, onError }) {
   return () => unsubs.forEach((u) => u());
 }
 
+// L10a: follows the caller's own memberships (storeMembers mirror). Calls
+// onMemberships(memberships, lostStoreIds) on every change.
+// - A store counts as lost only when the server says its mirror is gone. An
+//   offline (cache-only) snapshot, or our own display-name write still in
+//   flight, never drops a store.
+// - A mirror that is only a local pending write (store just created, invite
+//   just redeemed) is held back until the server commits it.
+// Call refresh() when a store's `members` listener is denied: the mirror
+// deletion can fail to arrive on the existing listener after a removal, and
+// re-subscribing gets the current answer from the server.
+export function listenToMemberships({ db, appId, uid, onMemberships, onError }) {
+  const mine = query(collection(db, 'artifacts', appId, 'storeMembers'), where('uid', '==', uid));
+  let known = new Map();
+  let unsub = () => {};
+  const subscribe = () => {
+    unsub = onSnapshot(mine, { includeMetadataChanges: true }, (snap) => {
+      const next = new Map();
+      snap.docs.forEach((d) => {
+        if (!d.metadata.hasPendingWrites) next.set(d.id, { id: d.id, ...d.data() });
+        else if (known.has(d.id)) next.set(d.id, known.get(d.id));
+      });
+      const missing = [...known.keys()].filter((id) => !next.has(id));
+      if (missing.length && snap.metadata.fromCache) return;
+      const lostStoreIds = missing.map((id) => known.get(id).store_id);
+      known = next;
+      onMemberships([...next.values()], lostStoreIds);
+    }, onError);
+  };
+  subscribe();
+  return {
+    refresh: () => { unsub(); subscribe(); },
+    unsubscribe: () => unsub(),
+  };
+}
+
 // Removes a member: deletes membership + mirror in one batch (owner/manager only).
 export function removeStoreMember({ db, appId, storeId, uid }) {
   const batch = writeBatch(db);

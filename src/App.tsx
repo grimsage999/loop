@@ -27,6 +27,8 @@ import {
   getTodayLocalYYYYMMDD,
   recentRunsCutoff,
   withOpenRun,
+  rowsForStores,
+  entriesForStores,
   getOperationalDateInTimezone,
   formatOperationalDateDisplay,
   isItemResponseUnfavorable,
@@ -71,6 +73,7 @@ import {
   removeSharedListMember,
   recentRunsQueries,
   listenToRun,
+  listenToMemberships,
   acknowledgeIssue,
   addIssueUpdate,
   resolveIssue,
@@ -873,6 +876,8 @@ export default function App() {
   const [activeOpsRole, setActiveOpsRole] = useState<'manager' | 'team_member'>('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
   const pendingStoreSelectionRef = useRef<string | null>(null);
   const [storeMemberships, setStoreMemberships] = useState<any[]>([]); // [{store_id, role, uid, display_name}] from storeMembers mirror
+  const membershipsRef = useRef<{ refresh: () => void; unsubscribe: () => void } | null>(null);
+  const storeNamesRef = useRef<Record<string, string>>({}); // for the lost-access message
   const [storeDirectory, setStoreDirectory] = useState<Record<string, any[]>>({});
   const [invitePanelCode, setInvitePanelCode] = useState<string | null>(null);
   const [joinCode, setJoinCode] = useState<string>('');
@@ -1063,45 +1068,48 @@ export default function App() {
   // ==========================================================================
   useEffect(() => {
     if (!authReady || !user || isLocalMode || !db) return;
-    const membershipsQuery = query(
-      collection(db, 'artifacts', appId, 'storeMembers'),
-      where('uid', '==', user.uid)
-    );
-    // Only act on memberships the server has committed. A just-created store
-    // (or just-redeemed invite) shows up first as a local pending write; opening
-    // store listeners at that moment races the seat write and Firestore
-    // permanently cancels those listeners with permission-denied.
-    const unsubMemberships = onSnapshot(
-      membershipsQuery,
-      { includeMetadataChanges: true },
-      (snapshot) => {
-        const committed = snapshot.docs.filter((d) => !d.metadata.hasPendingWrites);
+    const memberships = listenToMemberships({
+      db,
+      appId,
+      uid: user.uid,
+      onMemberships: (next: any[], lostStoreIds: string[]) => {
         setStoreMemberships((prev) => {
-          const next = committed.map((d) => ({ id: d.id, ...d.data() }));
           const same =
             prev.length === next.length &&
             prev.every((p, i) => JSON.stringify(p) === JSON.stringify(next[i]));
           return same ? prev : next;
         });
         setOpsLoadError(null);
+        if (lostStoreIds.length > 0) {
+          const names = lostStoreIds.map((id) => storeNamesRef.current[id] || 'this store');
+          setTemplateEditorState((prev) =>
+            prev && lostStoreIds.includes(prev.template.store_id || '') ? null : prev
+          );
+          showToast(`You no longer have access to ${names.join(', ')}`, { type: 'error', duration: 10000 });
+        }
       },
-      (err) => {
+      onError: (err: unknown) => {
         console.error('Error syncing store memberships:', err);
         setOpsLoadError('Unable to verify your store access. Retrying…');
-      }
-    );
-    return () => unsubMemberships();
+      },
+    });
+    membershipsRef.current = memberships;
+    return () => {
+      membershipsRef.current = null;
+      memberships.unsubscribe();
+    };
   }, [authReady, user, isLocalMode]);
 
   useEffect(() => {
     if (!authReady || !user || isLocalMode || !db) return;
-    if (storeMemberships.length === 0) {
-      setStores([]);
-      setRuns([]);
-      setIssues([]);
-      setStoreDirectory({});
-      return;
-    }
+    // Drop everything held for stores the user is no longer a member of.
+    const memberStoreIds = new Set<string>(storeMemberships.map((m) => m.store_id));
+    setStores((prev) => rowsForStores(prev, memberStoreIds, (st) => st.id));
+    setRuns((prev) => rowsForStores(prev, memberStoreIds, (r) => r.store_id));
+    setIssues((prev) => rowsForStores(prev, memberStoreIds, (i) => i.store_id));
+    setStoreDirectory((prev) => entriesForStores(prev, memberStoreIds));
+    setSavedTemplatesByStore((prev) => entriesForStores(prev, memberStoreIds));
+    if (storeMemberships.length === 0) return;
     const unsubs: Array<() => void> = [];
     storeMemberships.forEach(({ store_id }) => {
       if (!store_id) return;
@@ -1110,7 +1118,8 @@ export default function App() {
           storeDoc(db, appId, store_id),
           (snap) => {
             if (!snap.exists()) return;
-            const data = { id: snap.id, ...snap.data() };
+            const data: any = { id: snap.id, ...snap.data() };
+            storeNamesRef.current[store_id] = data.name;
             setStores((prev) => {
               const next = [...prev.filter((st) => st.id !== store_id), data];
               next.sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
@@ -1132,6 +1141,8 @@ export default function App() {
           },
           (err) => {
             console.error(`Error syncing members for store ${store_id}:`, err);
+            // Likely removed from the store: ask the server again (see listenToMemberships).
+            if (err.code === 'permission-denied') membershipsRef.current?.refresh();
           }
         )
       );

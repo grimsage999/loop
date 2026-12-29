@@ -8,12 +8,13 @@ import { readFileSync } from 'node:fs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs,
-  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc, onSnapshot,
+  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc, onSnapshot, disableNetwork, enableNetwork,
 } from 'firebase/firestore';
-import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
   createStoreWithOwner, createInvite, redeemInvite, joinStoreWithInvite, removeStoreMember, mirrorId,
   saveTemplateVersion, createTemplate, deleteCustomTemplate, recentRunsQueries, listenToRun,
+  listenToMemberships, syncOwnMemberDisplayNames,
   acknowledgeIssue, addIssueUpdate, resolveIssue, reopenIssue,
 } from '../src/lib/cloud.js';
 import { withOpenRun } from '../src/lib/storeOpsLogic.ts';
@@ -378,6 +379,81 @@ describe('two-account store collaboration', () => {
     await waitFor(() => denied === 'permission-denied');
     expect(seen).toBe(null);
     stop();
+  });
+
+  // L10a: with the store's `members` listener open, a removal must still reach
+  // the removed member. Same wiring as App.tsx: refresh on denial.
+  for (const storeIds of [['s-l10a'], ['s-l10a', 's-l10a-2']]) {
+    test(`L10a: removal reaches the member without a reload (${storeIds.length} store(s))`, async () => {
+      const tag = `l10a-${storeIds.length}`;
+      const owner = makeUserClient(`owner-${tag}`);
+      const member = makeUserClient(`member-${tag}`);
+      const ownerUid = await signUp(owner);
+      const memberUid = await signUp(member);
+      for (const storeId of storeIds) {
+        await createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE });
+        const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+        await joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token, displayName: 'Mo' });
+      }
+      const waitFor = async (check) => {
+        for (let i = 0; i < 100 && !check(); i++) await new Promise((r) => setTimeout(r, 50));
+        expect(check()).toBe(true);
+      };
+      let current = [];
+      const lost = [];
+      const loaded = new Set();
+      const memberships = listenToMemberships({
+        db: member.db, appId: APP, uid: memberUid,
+        onMemberships: (next, lostIds) => { current = next; lost.push(...lostIds); },
+      });
+      const unsubs = storeIds.map((storeId) => onSnapshot(
+        collection(member.db, 'artifacts', APP, 'stores', storeId, 'members'),
+        () => loaded.add(storeId),
+        (err) => { if (err.code === 'permission-denied') memberships.refresh(); },
+      ));
+      try {
+        await waitFor(() => current.length === storeIds.length && loaded.size === storeIds.length);
+
+        // Our own display-name write is briefly pending; that is not a removal.
+        await syncOwnMemberDisplayNames({
+          db: member.db, appId: APP, uid: memberUid, storeIds, displayName: 'Mo Renamed',
+        });
+        await waitFor(() => current.every((m) => m.display_name === 'Mo Renamed'));
+        expect(lost).toEqual([]);
+
+        await removeStoreMember({ db: owner.db, appId: APP, storeId: storeIds[0], uid: memberUid });
+        await waitFor(() => lost.length > 0);
+        expect(lost).toEqual([storeIds[0]]);
+        expect(current.map((m) => m.store_id)).toEqual(storeIds.slice(1));
+      } finally {
+        unsubs.forEach((u) => u());
+        memberships.unsubscribe();
+      }
+    });
+  }
+
+  test('L10a: going offline and re-subscribing never reports a lost store', async () => {
+    const owner = makeUserClient('owner-l10a-off');
+    const ownerUid = await signUp(owner);
+    await createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId: 's-off', payload: STORE });
+    // A second device that only ever read the membership, never wrote it.
+    const phone = makeUserClient('owner-l10a-phone');
+    await signInWithEmailAndPassword(phone.auth, owner.email, owner.pass);
+    let current = [];
+    const lost = [];
+    const memberships = listenToMemberships({
+      db: phone.db, appId: APP, uid: ownerUid,
+      onMemberships: (next, lostIds) => { current = next; lost.push(...lostIds); },
+    });
+    for (let i = 0; i < 100 && !current.length; i++) await new Promise((r) => setTimeout(r, 50));
+    expect(current.length).toBe(1);
+    await disableNetwork(phone.db);
+    memberships.refresh();
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(lost).toEqual([]);
+    expect(current.length).toBe(1);
+    await enableNetwork(phone.db);
+    memberships.unsubscribe();
   });
 
   // Que Q8: an owner edits the closing checklist, a new run sees the new
