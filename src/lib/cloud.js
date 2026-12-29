@@ -30,6 +30,7 @@ import {
   arrayRemove,
   arrayUnion,
   updateDoc,
+  onSnapshot,
 } from 'firebase/firestore';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
@@ -237,6 +238,35 @@ export function recentRunsQueries({ db, appId, storeId, cutoff }) {
     query(runsCol, where('operational_date', '>=', cutoff)),
     query(runsCol, where('status', 'in', ['in_progress', 'active'])),
   ];
+}
+
+// L42: follows one run (document + responses) whatever its date or status, so
+// the run on screen survives leaving the recentRunsQueries result set. Calls
+// onRun(run) once both parts have loaded, onRun(null) if the run is gone or
+// access is lost. Returns an unsubscribe function.
+export function listenToRun({ db, appId, storeId, runId, onRun, onError }) {
+  const runRef = doc(db, 'artifacts', appId, 'stores', storeId, 'runs', runId);
+  let run;
+  let responses;
+  const publish = () => {
+    if (run === undefined || responses === undefined) return;
+    onRun(run && { ...run, responses: { ...(run.responses || {}), ...responses } });
+  };
+  const fail = (err) => {
+    onRun(null);
+    onError?.(err);
+  };
+  const unsubs = [
+    onSnapshot(runRef, (snap) => {
+      run = snap.exists() ? { id: snap.id, ...snap.data() } : null;
+      publish();
+    }, fail),
+    onSnapshot(collection(runRef, 'responses'), (snap) => {
+      responses = Object.fromEntries(snap.docs.map((d) => [d.id, d.data()]));
+      publish();
+    }, fail),
+  ];
+  return () => unsubs.forEach((u) => u());
 }
 
 // Removes a member: deletes membership + mirror in one batch (owner/manager only).

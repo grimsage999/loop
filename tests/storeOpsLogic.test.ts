@@ -12,6 +12,7 @@ import {
   getOperationalDateInTimezone,
   recentRunsCutoff,
   RECENT_RUN_DAYS,
+  withOpenRun,
   issueSyncPatch,
   freshIssueSyncPatch,
   RESOLVED_ISSUE_PROTECTED_FIELDS,
@@ -330,5 +331,21 @@ describe('recentRunsCutoff (L9: load only recent runs)', () => {
     const cutoff = recentRunsCutoff('2026-12-21');
     expect('2026-12-06' >= cutoff).toBe(true);
     expect('2026-12-05' >= cutoff).toBe(false);
+  });
+});
+
+describe('withOpenRun (L42: the run on screen stays loaded)', () => {
+  const synced = [{ id: 'a', status: 'submitted' }];
+  const open = { id: 'old', status: 'submitted' };
+  test('adds the open run when the synced runs no longer include it', () => {
+    expect(withOpenRun(synced, open, 'old')).toEqual([...synced, open]);
+  });
+  test('the synced copy wins, with no duplicate', () => {
+    expect(withOpenRun(synced, { id: 'a', status: 'in_progress' }, 'a')).toBe(synced);
+  });
+  test('a run that is no longer on screen is not kept', () => {
+    expect(withOpenRun(synced, open, 'a')).toBe(synced);
+    expect(withOpenRun(synced, open, null)).toBe(synced);
+    expect(withOpenRun(synced, null, 'old')).toBe(synced);
   });
 });

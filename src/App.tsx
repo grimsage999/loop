@@ -26,6 +26,7 @@ import {
 import {
   getTodayLocalYYYYMMDD,
   recentRunsCutoff,
+  withOpenRun,
   getOperationalDateInTimezone,
   formatOperationalDateDisplay,
   isItemResponseUnfavorable,
@@ -69,6 +70,7 @@ import {
   deleteCustomTemplate,
   removeSharedListMember,
   recentRunsQueries,
+  listenToRun,
   acknowledgeIssue,
   addIssueUpdate,
   resolveIssue,
@@ -857,9 +859,15 @@ export default function App() {
     template: StoreTemplate;
     mode: 'edit' | 'create';
   } | null>(null);
-  const [runs, setRuns] = useState<any[]>([]);
+  const [syncedRuns, setRuns] = useState<any[]>([]);
+  const [openRun, setOpenRun] = useState<any>(null); // the run on screen, followed on its own (L42)
   const [issues, setIssues] = useState<any[]>([]);
   const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const runs = useMemo(
+    () => withOpenRun(syncedRuns, openRun, activeRunId),
+    [syncedRuns, openRun, activeRunId]
+  );
+  const activeRunStoreId: string | null = runs.find((r) => r.id === activeRunId)?.store_id || null;
   // Template id to start a run from ('opening' | 'closing' | 'custom-…'); null = closed.
   const [startRunModalType, setStartRunModalType] = useState<string | null>(null);
   const [activeOpsRole, setActiveOpsRole] = useState<'manager' | 'team_member'>('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
@@ -1230,6 +1238,26 @@ export default function App() {
     });
     return () => unsubs.forEach((u) => u());
   }, [authReady, user, isLocalMode, storeMemberships]);
+
+  // Follow the run on screen by ID: submitting a run older than the cutoff
+  // removes it from both recent-runs queries, but it must stay open.
+  const canReadActiveRun = storeMemberships.some((m) => m.store_id === activeRunStoreId);
+  useEffect(() => {
+    if (!authReady || !user || isLocalMode || !db) return;
+    if (!activeRunId || !activeRunStoreId || !canReadActiveRun) return;
+    const unsubscribe = listenToRun({
+      db,
+      appId,
+      storeId: activeRunStoreId,
+      runId: activeRunId,
+      onRun: setOpenRun,
+      onError: (err: unknown) => console.error(`Error syncing open run ${activeRunId}:`, err),
+    });
+    return () => {
+      unsubscribe();
+      setOpenRun(null);
+    };
+  }, [authReady, user, isLocalMode, activeRunId, activeRunStoreId, canReadActiveRun]);
 
   // Keep own member + mirror display_name in sync when Auth profile updates
   useEffect(() => {
