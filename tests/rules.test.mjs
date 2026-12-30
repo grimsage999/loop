@@ -1462,6 +1462,17 @@ describe('L10b: waiver kept when a waived item is answered', () => {
       await assertFails(setDoc(doc(authed('t1'), P(RESP)), { answered: true, value: 'yes', [field]: value }));
     }
   });
+  // Each write breaks exactly one requirement of a new waiver.
+  for (const [name, bad] of Object.entries({
+    'not-true': { waived: 'yes' }, 'empty-reason': { waiver_reason: '' },
+    'other-actor': { waiver_actor: 'm2' }, 'text-time': { waiver_at: 'today' },
+  })) {
+    it(`L10b-deny-new-${name}: a manager cannot record a malformed waiver`, async () => {
+      await seedRun();
+      await assertFails(setDoc(doc(authed('m1'), P(RESP)), { ...WAIVER, ...bad }));
+      await assertSucceeds(setDoc(doc(authed('m1'), P(RESP)), WAIVER));
+    });
+  }
   it('L10b-delete-unwaived: a manager can still delete a response with no waiver', async () => {
     await seedRun();
     await assertSucceeds(appWrite('t1', { answered: true, value: 'yes' }));

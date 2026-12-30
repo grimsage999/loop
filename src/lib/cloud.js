@@ -382,6 +382,17 @@ function sharedListTasksQuery(db, appId, listId, ownerUid) {
   );
 }
 
+// L10b: saves one checklist answer inside the caller's batch. Only the changed
+// fields are sent, as a merge, so a phone that has not yet seen a waiver (stale
+// or offline) cannot erase it by answering the item.
+export function queueRunResponse(batch, { db, appId, storeId, runId, itemId, changes }) {
+  batch.set(
+    doc(db, 'artifacts', appId, 'stores', storeId, 'runs', runId, 'responses', itemId),
+    changes,
+    { merge: true }
+  );
+}
+
 // Issue handoff writes (L7). Each takes the issue as the caller last saw it
 // (`issue`) and appends one entry to its history with arrayUnion, which the
 // server applies to the current document: two people acting on the same
