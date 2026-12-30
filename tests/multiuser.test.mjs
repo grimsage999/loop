@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { initializeApp, deleteApp } from 'firebase/app';
 import {
   getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs,
-  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc, onSnapshot, disableNetwork, enableNetwork,
+  collection, query, where, addDoc, updateDoc, setDoc, deleteDoc, onSnapshot, disableNetwork, enableNetwork, writeBatch,
 } from 'firebase/firestore';
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth';
 import {
@@ -17,6 +17,7 @@ import {
   listenToMemberships, syncOwnMemberDisplayNames,
   acknowledgeIssue, addIssueUpdate, resolveIssue, reopenIssue,
 } from '../src/lib/cloud.js';
+import * as cloud from '../src/lib/cloud.js';
 import { withOpenRun } from '../src/lib/storeOpsLogic.ts';
 import {
   starterTemplatesFor, resolveStoreTemplates, buildNextVersion, newCustomTemplate, duplicateTemplate,
@@ -587,5 +588,47 @@ describe('two-account store collaboration', () => {
     expect((await getDoc(doc(owner.db, ...base))).data().version).toBe(2);
     expect((await getDoc(doc(owner.db, ...base, 'versions', '1'))).data().title).toBe('Store Closing');
     expect((await getDoc(doc(owner.db, ...base, 'versions', '2'))).data().title).toBe('Closing (ours)');
+  });
+});
+
+describe('L10b: stale phone answers an item waived in the meantime', () => {
+  test('the offline answer saves and the waiver survives', async () => {
+    const owner = makeUserClient('owner-l10b');
+    const member = makeUserClient('member-l10b');
+    const ownerUid = await signUp(owner);
+    const memberUid = await signUp(member);
+    const storeId = 's-l10b';
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+    await assertSucceeds(joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token }));
+
+    const runPath = ['artifacts', APP, 'stores', storeId, 'runs', 'r1'];
+    await assertSucceeds(setDoc(doc(member.db, ...runPath), {
+      store_id: storeId, type: 'opening', status: 'in_progress', started_by: memberUid, created_at: Date.now(),
+    }));
+    const respPath = [...runPath, 'responses', 'item1'];
+    const save = (client, uid, changes) => {
+      const batch = writeBatch(client.db);
+      cloud.queueRunResponse(batch, {
+        db: client.db, appId: APP, storeId, runId: 'r1', itemId: 'item1', changes: { ...changes, updated_by: uid },
+      });
+      return batch.commit();
+    };
+
+    // The phone has seen the item with no waiver, then loses signal.
+    expect((await getDoc(doc(member.db, ...respPath))).exists()).toBe(false);
+    await disableNetwork(member.db);
+    const pending = save(member, memberUid, { answered: true, value: 'yes' });
+
+    const waiver = {
+      waived: true, waiver_reason: 'Printer broken', waiver_actor: ownerUid,
+      waiver_actor_name: 'Olivia Owner', waiver_at: 1767000000000,
+    };
+    await assertSucceeds(save(owner, ownerUid, waiver));
+
+    await enableNetwork(member.db);
+    await assertSucceeds(pending);
+    const after = (await getDoc(doc(owner.db, ...respPath))).data();
+    expect(after).toEqual({ ...waiver, answered: true, value: 'yes', updated_by: memberUid });
   });
 });
