@@ -134,6 +134,16 @@ export function withOpenRun<T extends { id: string }>(
   return [...syncedRuns, openRun];
 }
 
+/** Keeps only rows belonging to stores the user is still a member of (L10a). */
+export function rowsForStores<T>(rows: T[], storeIds: Set<string>, storeIdOf: (row: T) => string): T[] {
+  return rows.filter((row) => storeIds.has(storeIdOf(row)));
+}
+
+/** Same as rowsForStores, for state keyed by store id. */
+export function entriesForStores<T>(byStore: Record<string, T>, storeIds: Set<string>): Record<string, T> {
+  return Object.fromEntries(Object.entries(byStore).filter(([id]) => storeIds.has(id)));
+}
+
 export function formatOperationalDateDisplay(yyyyMmDd?: string | null): string {
   if (!yyyyMmDd) return '';
   const [y, m, d] = yyyyMmDd.split('-').map(Number);

@@ -13,6 +13,8 @@ import {
   recentRunsCutoff,
   RECENT_RUN_DAYS,
   withOpenRun,
+  rowsForStores,
+  entriesForStores,
   issueSyncPatch,
   freshIssueSyncPatch,
   RESOLVED_ISSUE_PROTECTED_FIELDS,
@@ -347,5 +349,18 @@ describe('withOpenRun (L42: the run on screen stays loaded)', () => {
     expect(withOpenRun(synced, open, 'a')).toBe(synced);
     expect(withOpenRun(synced, open, null)).toBe(synced);
     expect(withOpenRun(synced, null, 'old')).toBe(synced);
+  });
+});
+
+describe('losing access to a store (L10a)', () => {
+  const kept = new Set(['b']);
+  test('drops rows of the lost store and keeps the other store', () => {
+    const rows = [{ id: '1', store_id: 'a' }, { id: '2', store_id: 'b' }];
+    expect(rowsForStores(rows, kept, (r) => r.store_id)).toEqual([rows[1]]);
+    expect(rowsForStores(rows, new Set(), (r) => r.store_id)).toEqual([]);
+  });
+  test('drops state keyed by the lost store', () => {
+    expect(entriesForStores({ a: [1], b: [2] }, kept)).toEqual({ b: [2] });
+    expect(entriesForStores({ a: [1] }, new Set())).toEqual({});
   });
 });
