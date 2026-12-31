@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test';
 import {
   STARTER_OPERATIONAL_TEMPLATES,
   buildNextVersion,
+  checkStartTarget,
   countTemplateItems,
   duplicateTemplate,
   moveInArray,
@@ -152,5 +153,26 @@ describe('moveInArray', () => {
     const same = ['a', 'b'];
     expect(moveInArray(same, 0, -1)).toBe(same);
     expect(moveInArray(same, 1, 2)).toBe(same);
+  });
+});
+
+describe('checkStartTarget (L43: Start dialog after losing the store)', () => {
+  const custom = newCustomTemplate({ id: 'custom-mid', title: 'Mid-day', storeId: 'a', actor, nowIso: NOW });
+  const templatesOf = (saved: Record<string, StoreTemplate[]>) => (id: string) => resolveStoreTemplates(id, saved[id] || []);
+
+  it('is ready while the store and checklist are both there', () => {
+    const get = templatesOf({ a: [custom] });
+    expect(checkStartTarget('a', 'opening', [{ id: 'a' }, { id: 'b' }], get)).toBe('ready');
+    expect(checkStartTarget('a', 'custom-mid', [{ id: 'a' }], get)).toBe('ready');
+  });
+
+  it('reports the lost store even when another store has the same checklist', () => {
+    // resolveStoreTemplates still returns starters for a lost store, so the store itself must be checked.
+    expect(checkStartTarget('a', 'opening', [{ id: 'b' }], templatesOf({}))).toBe('store-gone');
+    expect(checkStartTarget('a', 'opening', [], templatesOf({}))).toBe('store-gone');
+  });
+
+  it('reports a custom checklist deleted while the dialog is open', () => {
+    expect(checkStartTarget('a', 'custom-mid', [{ id: 'a' }], templatesOf({ a: [] }))).toBe('template-gone');
   });
 });
