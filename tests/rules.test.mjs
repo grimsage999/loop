@@ -6,13 +6,17 @@ import {
   assertSucceeds,
   assertFails,
 } from '@firebase/rules-unit-testing';
-import { describe, test, beforeAll, afterAll, beforeEach, it } from 'bun:test';
+import { describe, test, beforeAll, afterAll, beforeEach, it, expect } from 'bun:test';
 import { assertEmulatorAvailable } from './emulatorGuard.mjs';
 import * as cloud from '../src/lib/cloud.js';
 const removeSharedListMember = (args) => cloud.removeSharedListMember(args);
 const sweepRemovedSharedMember = (args) => {
   if (typeof cloud.sweepRemovedSharedMember !== 'function') throw new Error('sweepRemovedSharedMember is not implemented');
   return cloud.sweepRemovedSharedMember(args);
+};
+const queueRunResponse = (...args) => {
+  if (typeof cloud.queueRunResponse !== 'function') throw new Error('queueRunResponse is not implemented');
+  return cloud.queueRunResponse(...args);
 };
 import {
   doc,
@@ -1364,5 +1368,127 @@ describe('L2: invites are get-only and single-use', () => {
     const token = await seedInvite('s1', 'owner-1');
     await assertSucceeds(redeemBatch('invitee', token));
     await assertSucceeds(getDoc(doc(authed('invitee'), P('stores/s1'))));
+  });
+});
+
+// L10b — a waiver is written once. Answering a waived item keeps the waiver as
+// history; no role can edit, replace or remove it, including its author.
+describe('L10b: waiver kept when a waived item is answered', () => {
+  const RUN = 'stores/s1/runs/r1';
+  const RESP = `${RUN}/responses/item1`;
+  const WAIVER = {
+    waived: true, waiver_reason: 'Printer broken', waiver_actor: 'm1',
+    waiver_actor_name: 'Mia Manager', waiver_at: 1767000000000,
+  };
+  const waiverOf = (data) => Object.fromEntries(Object.keys(WAIVER).map((k) => [k, data[k]]));
+
+  async function seedRun() {
+    await seedStore({ storeId: 's1', managerId: 'm1', teamIds: ['t1'] });
+    const b = writeBatch(authed('owner-1'));
+    b.set(doc(authed('owner-1'), P('stores/s1/members/m2')), { role: 'manager', added_by: 'owner-1', joined_at: Date.now() });
+    b.set(doc(authed('owner-1'), P('storeMembers/s1_m2')), { store_id: 's1', uid: 'm2', role: 'manager' });
+    await assertSucceeds(b.commit());
+    await assertSucceeds(setDoc(doc(authed('t1'), P(RUN)), {
+      type: 'opening', status: 'in_progress', store_id: 's1', started_by: 't1', created_at: Date.now(),
+    }));
+  }
+  async function seedWaived() {
+    await seedRun();
+    await assertSucceeds(setDoc(doc(authed('m1'), P(RESP)), { ...WAIVER, updated_by: 'm1' }));
+  }
+  function appWrite(uid, changes) {
+    const db = authed(uid);
+    const batch = writeBatch(db);
+    queueRunResponse(batch, {
+      db, appId: APP, storeId: 's1', runId: 'r1', itemId: 'item1',
+      changes: { ...changes, updated_by: uid },
+    });
+    return batch.commit();
+  }
+  const stored = async () => (await getDoc(doc(authed('owner-1'), P(RESP)))).data();
+
+  for (const uid of ['t1', 'm2', 'owner-1', 'm1']) {
+    it(`L10b-answer-${uid}: can answer a waived item and the waiver is unchanged`, async () => {
+      await seedWaived();
+      await assertSucceeds(appWrite(uid, { answered: true, value: 'yes' }));
+      const data = await stored();
+      expect(data.answered).toBe(true);
+      expect(data.updated_by).toBe(uid);
+      expect(waiverOf(data)).toEqual(WAIVER);
+    });
+  }
+  it('L10b-problem: team can report a problem on a waived item and the waiver is unchanged', async () => {
+    await seedWaived();
+    await assertSucceeds(appWrite('t1', { answered: true, value: 'no', report_problem_open: true }));
+    await assertSucceeds(appWrite('t1', { issue_note: 'Still jammed' }));
+    const data = await stored();
+    expect(data.value).toBe('no');
+    expect(data.issue_note).toBe('Still jammed');
+    expect(waiverOf(data)).toEqual(WAIVER);
+  });
+  it('L10b-deny-rewaive: neither another manager nor the author can replace a waiver', async () => {
+    await seedWaived();
+    for (const uid of ['m2', 'owner-1', 'm1']) {
+      await assertFails(setDoc(doc(authed(uid), P(RESP)), {
+        waived: true, waiver_reason: 'mine now', waiver_actor: uid, waiver_actor_name: uid, waiver_at: Date.now(),
+      }));
+    }
+  });
+  for (const uid of ['t1', 'm1', 'm2', 'owner-1']) {
+    it(`L10b-deny-overwrite-${uid}: an overwrite that drops the waiver is denied`, async () => {
+      await seedWaived();
+      await assertFails(setDoc(doc(authed(uid), P(RESP)), { answered: true, value: 'yes', updated_by: uid }));
+    });
+    it(`L10b-deny-delete-${uid}: a waived response cannot be deleted`, async () => {
+      await seedWaived();
+      await assertFails(deleteDoc(doc(authed(uid), P(RESP))));
+    });
+  }
+  // One field at a time, so dropping any single field from the rule fails here.
+  for (const [field, value] of Object.entries({
+    waived: false, waiver_reason: 'edited', waiver_actor: 'm2', waiver_actor_name: 'Someone Else', waiver_at: 1,
+  })) {
+    it(`L10b-deny-edit-${field}: no role can change only ${field}`, async () => {
+      await seedWaived();
+      for (const uid of ['t1', 'm1', 'm2', 'owner-1']) {
+        await assertFails(updateDoc(doc(authed(uid), P(RESP)), { [field]: value }));
+      }
+    });
+  }
+  it('L10b-deny-team-create: team cannot plant any waiver field on an unwaived response', async () => {
+    await seedRun();
+    await assertFails(setDoc(doc(authed('t1'), P(RESP)), { ...WAIVER, waiver_actor: 't1' }));
+    for (const [field, value] of Object.entries(WAIVER)) {
+      await assertFails(setDoc(doc(authed('t1'), P(RESP)), { answered: true, value: 'yes', [field]: value }));
+    }
+  });
+  // Each write breaks exactly one requirement of a new waiver.
+  for (const [name, bad] of Object.entries({
+    'not-true': { waived: 'yes' }, 'empty-reason': { waiver_reason: '' },
+    'other-actor': { waiver_actor: 'm2' }, 'text-time': { waiver_at: 'today' },
+  })) {
+    it(`L10b-deny-new-${name}: a manager cannot record a malformed waiver`, async () => {
+      await seedRun();
+      await assertFails(setDoc(doc(authed('m1'), P(RESP)), { ...WAIVER, ...bad }));
+      await assertSucceeds(setDoc(doc(authed('m1'), P(RESP)), WAIVER));
+    });
+  }
+  it('L10b-delete-unwaived: a manager can still delete a response with no waiver', async () => {
+    await seedRun();
+    await assertSucceeds(appWrite('t1', { answered: true, value: 'yes' }));
+    await assertSucceeds(deleteDoc(doc(authed('m1'), P(RESP))));
+  });
+  it('L10b-submitted-locked: a waived item on a submitted run stays locked for every role', async () => {
+    await seedWaived();
+    await assertSucceeds(updateDoc(doc(authed('t1'), P(RUN)), {
+      status: 'submitted', submitted_by: 't1', submitted_at: Date.now(), outcome: { code: 'ready_with_issues' },
+    }));
+    for (const uid of ['t1', 'm1', 'm2', 'owner-1']) {
+      await assertFails(updateDoc(doc(authed(uid), P(RESP)), { answered: true, value: 'yes' }));
+    }
+  });
+  it('L10b-non-member: a non-member cannot answer a waived item', async () => {
+    await seedWaived();
+    await assertFails(updateDoc(doc(authed('stranger'), P(RESP)), { answered: true, value: 'yes' }));
   });
 });

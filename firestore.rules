@@ -329,21 +329,36 @@ service cloud.firestore {
           // Submitted runs are immutable for every role. Owners/managers must
           // reopen the run (status back to in_progress) before editing answers.
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
-          // A response may only carry a waiver when written by owner/manager,
-          // and a waiver must be attributed to the authorizing actor.
-          && (
-            !(request.resource.data.keys().hasAny(['waived', 'waiver_reason', 'waiver_actor']))
+          && (storedWaiver() ? waiverUnchanged() : validNewWaiver());
+
+        // L10b: a waiver is written once. Any member may answer a waived item,
+        // but no role can edit, replace or remove the waiver, including its author.
+        function waiverFields() {
+          return ['waived', 'waiver_reason', 'waiver_actor', 'waiver_actor_name', 'waiver_at'];
+        }
+        function storedWaiver() {
+          return resource != null && resource.data.get('waived', false) == true;
+        }
+        function waiverUnchanged() {
+          return !request.resource.data.diff(resource.data).affectedKeys().hasAny(waiverFields());
+        }
+        // A response may only gain a waiver when written by owner/manager,
+        // and a waiver must be attributed to the authorizing actor.
+        function validNewWaiver() {
+          return !request.resource.data.keys().hasAny(waiverFields())
             || (
               get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
               && request.resource.data.get('waived', false) == true
               && request.resource.data.get('waiver_reason', '') != ''
               && request.resource.data.get('waiver_actor', '') == request.auth.uid
               && request.resource.data.get('waiver_at', 0) is number
-            )
-          );
+            );
+        }
+
         // Answers on a run that was ever submitted can be corrected
-        // (overwritten) after a reopen, never deleted.
-        allow delete: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
+        // (overwritten) after a reopen, never deleted. Nor is a waived one.
+        allow delete: if !storedWaiver()
+          && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager']
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.status in ['active', 'in_progress']
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.get('submitted_at', null) == null
           && get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(runId)).data.get('reopen_history', []).size() == 0;

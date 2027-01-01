@@ -220,7 +220,8 @@ export function evaluateChecklistRun(
         answeredItems += 1;
       }
 
-      if (isWaived) {
+      // A waiver excuses a missing answer; once answered it is only history.
+      if (isWaived && !isAnswered) {
         waivedItems.push({ item, resp, sectionTitle: sec.title });
       }
 

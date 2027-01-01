@@ -93,6 +93,40 @@ describe('invariant 4+6: distinct concepts (required / answered / waived / block
     expect(result.waivedItems).toHaveLength(1);
   });
 
+  // L10b: a waiver excuses a missing answer, never a bad one.
+  const waiver = { waived: true, waiver_reason: 'Printer broken', waiver_actor: 'mgr-1' };
+
+  test('L10b: a waived item answered favorably no longer counts as waived', () => {
+    for (const [type, code, label] of [
+      ['opening', 'ready_to_open', 'Ready to open'],
+      ['closing', 'closing_complete', 'Checklist complete'],
+    ]) {
+      const result = evaluateChecklistRun(run({ type, responses: { i1: yes(waiver) } }), []);
+      expect(result.waivedItems).toHaveLength(0);
+      expect(result.answeredItems).toBe(1);
+      expect(result.outcomeCode).toBe(code);
+      expect(result.outcomeLabel).toBe(label);
+    }
+  });
+
+  test('L10b: "no" on a waived blocking opening item is still Not ready', () => {
+    const result = evaluateChecklistRun(run({
+      type: 'opening',
+      template_snapshot: { sections: [section([item({ blocking: true })])] },
+      responses: { i1: no(waiver) },
+    }), []);
+    expect(result.outcomeLabel).toBe('Not ready');
+    expect(result.unresolvedBlocking).toHaveLength(1);
+  });
+
+  test('L10b: clearing the answer returns the item to waived and still submittable', () => {
+    const cleared = { ...yes(waiver), answered: false, value: undefined };
+    const result = evaluateChecklistRun(run({ type: 'opening', responses: { i1: cleared } }), []);
+    expect(result.waivedItems).toHaveLength(1);
+    expect(result.canSubmit).toBe(true);
+    expect(result.outcomeLabel).toBe('Ready with issues');
+  });
+
   test('missing required unanswered item prevents submission', () => {
     const result = evaluateChecklistRun(run(), []);
     expect(result.canSubmit).toBe(false);

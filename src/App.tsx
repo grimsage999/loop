@@ -72,6 +72,7 @@ import {
   deleteCustomTemplate,
   removeSharedListMember,
   recentRunsQueries,
+  queueRunResponse,
   listenToRun,
   listenToMemberships,
   acknowledgeIssue,
@@ -2198,19 +2199,21 @@ export default function App() {
     const now = new Date().toISOString();
     const actorName = derivePersonName({ displayName: user.displayName, email: user.email });
     const existingResp = targetRun.responses?.[itemId] || {};
-    const nextResp: Record<string, any> = {
-      ...existingResp,
+    // Only these fields are sent to the server, so an answer from a phone that
+    // has not seen a waiver yet cannot erase it (L10b).
+    const changes: Record<string, any> = {
       ...responsePatch,
       updated_by: user.uid,
       updated_by_name: actorName,
       updated_at: now,
     };
     if (responsePatch.waived) {
-      nextResp.waived = true;
-      nextResp.waiver_actor = isLocalMode ? 'Manager (Current Session)' : user.uid;
-      nextResp.waiver_actor_name = actorName;
-      nextResp.waiver_at = Date.now();
-    } else if (!nextResp.waived) {
+      changes.waiver_actor = isLocalMode ? 'Manager (Current Session)' : user.uid;
+      changes.waiver_actor_name = actorName;
+      changes.waiver_at = Date.now();
+    }
+    const nextResp: Record<string, any> = { ...existingResp, ...changes };
+    if (!nextResp.waived) {
       delete nextResp.waived;
       delete nextResp.waiver_reason;
       delete nextResp.waiver_actor;
@@ -2381,17 +2384,6 @@ export default function App() {
         const batch = writeBatch(db);
         const readIssueStatus = (ref: ReturnType<typeof doc>) => async () =>
           (await getDoc(ref)).data()?.status as string | undefined;
-        const respDoc = doc(
-          db,
-          'artifacts',
-          appId,
-          'stores',
-          targetRun.store_id,
-          'runs',
-          runId,
-          'responses',
-          itemId
-        );
 
         if (linkedExistingIssue) {
           const isOwnCurrentItemIssue =
@@ -2442,7 +2434,7 @@ export default function App() {
             }));
           } else {
             const deterministicId = `iss_${runId}_${itemId}`;
-            nextResp.linked_issue_id = deterministicId;
+            changes.linked_issue_id = deterministicId;
             const issDoc = doc(db, 'artifacts', appId, 'stores', targetRun.store_id, 'issues', deterministicId);
             batch.set(issDoc, {
               store_id: targetRun.store_id,
@@ -2484,11 +2476,21 @@ export default function App() {
           batch.delete(issDoc);
         }
 
-        batch.set(respDoc, nextResp);
+        queueRunResponse(batch, {
+          db, appId, storeId: targetRun.store_id, runId, itemId, changes,
+        });
         await batch.commit();
       }
     } catch (err) {
       console.error('Failed to save response:', err);
+      if ((err as { code?: string })?.code === 'permission-denied') {
+        // The server refused it: sending the same write again cannot succeed.
+        showToast(
+          "Couldn't save that. Someone else may have changed this checklist. Check it and try again.",
+          { type: 'error' }
+        );
+        return;
+      }
       showToast('Failed to save response. Check connection.', {
         type: 'error',
         onRetry: () => handleUpdateRunResponse(runId, itemId, responsePatch),
@@ -5800,6 +5802,24 @@ function ChecklistRunDetailView({
                 const unfavorable = isItemResponseUnfavorable(item, resp);
                 const isWaived = Boolean(resp.waived);
                 const isMissingRequired = item.required && !resp.answered && !isWaived;
+                const answeredBy = !resp.answered
+                  ? ''
+                  : resp.updated_by_name && !memberLookup[resp.updated_by_name]
+                  ? resp.updated_by_name
+                  : formatMemberLabel(
+                      resp.updated_by || resp.updated_by_name,
+                      memberLookup,
+                      currentUserUid,
+                      currentUserName
+                    );
+                const waiverLabel =
+                  resp.waiver_actor_name ||
+                  formatMemberLabel(resp.waiver_actor, memberLookup, currentUserUid, currentUserName);
+                const waivedBy = !isWaived
+                  ? ''
+                  : waiverLabel && waiverLabel !== 'Teammate'
+                  ? waiverLabel
+                  : 'a manager';
 
                 return (
                   <div key={item.id} className="p-4 sm:p-5 space-y-3">
@@ -5838,8 +5858,14 @@ function ChecklistRunDetailView({
                           </span>
                         )}
                         {isWaived && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200">
-                            Waived
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${
+                              resp.answered
+                                ? 'bg-sand text-ink-muted border-transparent'
+                                : 'bg-purple-50 text-purple-800 border-purple-200'
+                            }`}
+                          >
+                            {resp.answered ? 'Waived earlier' : 'Waived'}
                           </span>
                         )}
                       </div>
@@ -6264,17 +6290,12 @@ function ChecklistRunDetailView({
                     )}
 
                     {/* Attribution line */}
-                    {(resp.answered || isWaived) && (resp.updated_by_name || resp.updated_by) && (
-                      <p className="text-[11px] text-ink-faint">
-                        Answered by{' '}
-                        {resp.updated_by_name && !memberLookup[resp.updated_by_name]
-                          ? resp.updated_by_name
-                          : formatMemberLabel(
-                              resp.updated_by || resp.updated_by_name,
-                              memberLookup,
-                              currentUserUid,
-                              currentUserName
-                            )}
+                    {(answeredBy || waivedBy) && (
+                      <p className="text-[11px] text-ink-faint break-words">
+                        {answeredBy && `Answered by ${answeredBy}`}
+                        {answeredBy && waivedBy && ' · '}
+                        {waivedBy &&
+                          `${resp.answered ? 'Waived earlier' : 'Waived'} by ${waivedBy}: "${resp.waiver_reason || ''}"`}
                       </p>
                     )}
                   </div>
