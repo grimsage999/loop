@@ -550,3 +550,18 @@ export function defaultShiftLabel(t: Pick<StoreTemplate, 'kind' | 'type' | 'titl
   if (kind === 'closing') return 'Evening Closing';
   return t.title || 'Checklist';
 }
+
+// Whether an open Start dialog can still start `templateId` in the store it was
+// opened for. The store goes when the user is removed from it; the template goes
+// when a manager deletes a custom checklist.
+export type StartTarget = 'ready' | 'store-gone' | 'template-gone';
+
+export function checkStartTarget(
+  storeId: string,
+  templateId: string,
+  stores: Array<{ id: string }>,
+  getTemplates: (storeId: string) => Array<{ id: string }>
+): StartTarget {
+  if (!stores.some((st) => st.id === storeId)) return 'store-gone';
+  return getTemplates(storeId).some((t) => t.id === templateId) ? 'ready' : 'template-gone';
+}

@@ -48,6 +48,7 @@ import {
   countTemplateItems,
   countBlockingItems,
   buildNextVersion,
+  checkStartTarget,
   duplicateTemplate,
   newCustomTemplate,
   makeTemplateId,
@@ -2141,7 +2142,11 @@ export default function App() {
     if (!user || !storeId) return;
     const store = stores.find((s) => s.id === storeId);
     const template = getStoreTemplates(storeId).find((t) => t.id === templateId);
-    if (!store || !template) return;
+    if (!store || !template) {
+      setStartRunModalType(null);
+      showToast('This checklist is no longer available. Nothing was started.', { type: 'error' });
+      return;
+    }
     const type = templateKind(template);
 
     const now = new Date().toISOString();
@@ -3585,6 +3590,13 @@ export default function App() {
           existingRuns={runs}
           unresolvedIssues={issues.filter((i) => i.status !== 'resolved')}
           onClose={() => setStartRunModalType(null)}
+          onUnavailable={(reason) => {
+            setStartRunModalType(null);
+            // A lost store already shows "You no longer have access to …".
+            if (reason === 'template-gone') {
+              showToast('This checklist was deleted. Nothing was started.', { type: 'error' });
+            }
+          }}
           onStart={handleStartChecklistRun}
           onResume={(runId) => {
             setStartRunModalType(null);
@@ -5254,6 +5266,7 @@ function StartChecklistRunModal({
   existingRuns,
   unresolvedIssues = [],
   onClose,
+  onUnavailable,
   onStart,
   onResume,
 }: {
@@ -5264,6 +5277,7 @@ function StartChecklistRunModal({
   existingRuns: any[];
   unresolvedIssues?: any[];
   onClose: () => void;
+  onUnavailable: (reason: 'store-gone' | 'template-gone') => void;
   onStart: (args: { storeId: string; templateId: string; operationalDate: string; shiftLabel: string }) => void;
   onResume: (runId: string) => void;
 }) {
@@ -5293,6 +5307,13 @@ function StartChecklistRunModal({
     }
   }, [storeId]);
 
+  // Close instead of switching stores: a switch under the user's thumb could
+  // start a run in a store they did not pick.
+  const target = checkStartTarget(storeId, templateId, allStores, getTemplates);
+  useEffect(() => {
+    if (target !== 'ready') onUnavailable(target);
+  }, [target]);
+
   const matchingRuns = existingRuns.filter(
     (r) =>
       r.store_id === storeId &&
@@ -5310,6 +5331,8 @@ function StartChecklistRunModal({
     }
     onStart({ storeId, templateId, operationalDate, shiftLabel });
   };
+
+  if (target !== 'ready') return null;
 
   return (
     <div
