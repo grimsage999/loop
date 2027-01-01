@@ -258,7 +258,26 @@ service cloud.firestore {
       allow create: if get(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/members/$(request.auth.uid)).data.role in ['owner', 'manager', 'team']
         && request.resource.data.started_by == request.auth.uid
         && request.resource.data.store_id == storeId
-        && request.resource.data.status in ['active', 'in_progress'];
+        && request.resource.data.status in ['active', 'in_progress']
+        && runIdMatchesSlot();
+
+      // L8: the run ID is its slot: store + date + checklist, plus _2 to _9 for
+      // an extra shift once the first run exists. A second start of the same
+      // slot hits an existing document, so it can never create a duplicate.
+      // Keep in step with nextRunId() in src/lib/storeOpsLogic.ts.
+      function runIdMatchesSlot() {
+        let d = request.resource.data;
+        let base = storeId + '_' + d.operational_date + '_' + (d.type == 'custom' ? d.template_id : d.type);
+        return d.operational_date.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+          && (d.type in ['opening', 'closing'] || (d.type == 'custom' && d.template_id.matches('custom-[A-Za-z0-9-]+')))
+          && (
+            runId == base
+            || (
+              runId in [base + '_2', base + '_3', base + '_4', base + '_5', base + '_6', base + '_7', base + '_8', base + '_9']
+              && exists(/databases/$(database)/documents/artifacts/$(appId)/stores/$(storeId)/runs/$(base))
+            )
+          );
+      }
 
       // Run-level writes (status transitions, submission outcome) are
       // owner/manager only. Item-level answers live in the responses
@@ -273,7 +292,7 @@ service cloud.firestore {
           && resource.data.status != 'submitted'
           && request.resource.data.status in ['active', 'in_progress']
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(
-            ['template_snapshot', 'template_version', 'template_id', 'store_id', 'type',
+            ['template_snapshot', 'template_version', 'template_id', 'store_id', 'type', 'operational_date',
              'started_by', 'started_by_name', 'started_at',
              'reopen_history', 'reopen_reason', 'reopened_at', 'reopened_by', 'reopened_by_name',
              'outcome', 'submitted_at', 'submitted_by', 'submitted_by_name']

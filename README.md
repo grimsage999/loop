@@ -19,6 +19,9 @@ cloud sync when Firebase credentials are provided.
   optional `VITE_FIREBASE_APP_ID` (defaults to `loop-mvp-default`), and optional
   `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in with email/password; there is no anonymous or guest account (the no-account path is the in-memory demo, `/?demo=1`).
 - Personal data paths: `artifacts/{appId}/users/{uid}/lists|tasks|stores|runs|issues`.
+- Store run IDs are `{storeId}_{date}_{opening|closing|custom template ID}`, plus `_2` to `_9` for a
+  confirmed extra shift. Start runs with `startRun()` in `src/lib/cloud.js`, which opens the existing
+  run if there is one. `firestore.rules` denies any other ID, so `addDoc` on `runs` fails.
 
 ### Phase 2 — Sharing (implemented)
 

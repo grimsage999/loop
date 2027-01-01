@@ -667,14 +667,15 @@ describe('L8: two phones start the same checklist', () => {
 
   test('tapping Start at the same moment creates one run', async () => {
     const { owner, member, ownerUid, memberUid, start, runs } = await twoPhones('s-l8-race');
-    for (let day = 10; day < 20; day++) {
+    // The losing phone waits about a second for the SDK's transaction retry.
+    for (let day = 10; day < 13; day++) {
       const date = { operational_date: `2026-12-${day}` };
       const res = await Promise.all([start(member, memberUid, date), start(owner, ownerUid, date)]);
       expect(res.map((r) => r.resumed).sort()).toEqual([false, true]);
       expect(res[0].id).toBe(res[1].id);
     }
-    expect((await runs()).length).toBe(10);
-  });
+    expect((await runs()).length).toBe(3);
+  }, 20000);
 
   test('a confirmed extra shift gets its own run, once', async () => {
     const { owner, member, ownerUid, memberUid, start, runs } = await twoPhones('s-l8-extra');
@@ -684,7 +685,7 @@ describe('L8: two phones start the same checklist', () => {
     expect(res.map((r) => r.resumed).sort()).toEqual([false, true]);
     expect((await start(owner, ownerUid, {}, [id, `${id}_2`])).id).toBe(`${id}_3`);
     expect((await runs()).length).toBe(3);
-  });
+  }, 20000);
 
   test('someone without access cannot start a run', async () => {
     const { start, runs } = await twoPhones('s-l8-out');

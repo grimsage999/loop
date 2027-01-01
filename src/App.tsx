@@ -37,6 +37,7 @@ import {
   runShortLabel,
   issueSyncPatch,
   freshIssueSyncPatch,
+  nextRunId,
 } from './lib/storeOpsLogic';
 import {
   STARTER_OPERATIONAL_TEMPLATES,
@@ -74,6 +75,7 @@ import {
   removeSharedListMember,
   recentRunsQueries,
   queueRunResponse,
+  startRun,
   listenToRun,
   listenToMemberships,
   acknowledgeIssue,
@@ -872,7 +874,12 @@ export default function App() {
     () => withOpenRun(syncedRuns, openRun, activeRunId),
     [syncedRuns, openRun, activeRunId]
   );
-  const activeRunStoreId: string | null = runs.find((r) => r.id === activeRunId)?.store_id || null;
+  // A resumed run can be older than the synced window; remember its store so it still loads (L8).
+  const [startedRun, setStartedRun] = useState<{ id: string; storeId: string } | null>(null);
+  const activeRunStoreId: string | null =
+    runs.find((r) => r.id === activeRunId)?.store_id ||
+    (startedRun?.id === activeRunId ? startedRun?.storeId : null) ||
+    null;
   // Template id to start a run from ('opening' | 'closing' | 'custom-…'); null = closed.
   const [startRunModalType, setStartRunModalType] = useState<string | null>(null);
   const [activeOpsRole, setActiveOpsRole] = useState<'manager' | 'team_member'>('manager'); // 'manager' | 'team_member' (for demo/testing waivers & reopens)
@@ -1263,7 +1270,10 @@ export default function App() {
       appId,
       storeId: activeRunStoreId,
       runId: activeRunId,
-      onRun: setOpenRun,
+      onRun: (run: any) => {
+        setOpenRun(run);
+        if (!run) setStartedRun(null);
+      },
       onError: (err: unknown) => console.error(`Error syncing open run ${activeRunId}:`, err),
     });
     return () => {
@@ -2133,11 +2143,13 @@ export default function App() {
     templateId,
     operationalDate,
     shiftLabel,
+    knownRunIds = [],
   }: {
     storeId: string;
     templateId: string;
     operationalDate: string;
     shiftLabel?: string;
+    knownRunIds?: string[];
   }) => {
     if (!user || !storeId) return;
     const store = stores.find((s) => s.id === storeId);
@@ -2174,18 +2186,27 @@ export default function App() {
     };
 
     try {
-      if (isLocalMode) {
-        const id = `local-run-${Date.now()}`;
-        setRuns((prev) => [{ id, ...newRun }, ...prev]);
-        setActiveRunId(id);
-      } else {
-        const runsCol = collection(db, 'artifacts', appId, 'stores', storeId, 'runs');
-        const ref = await addDoc(runsCol, newRun);
-        setActiveRunId(ref.id);
+      const nextId = nextRunId(newRun, knownRunIds);
+      if (!nextId) {
+        showToast('No more runs of this checklist can be started for this date.', { type: 'error' });
+        return;
       }
+      let resumed = false;
+      if (isLocalMode) {
+        resumed = runs.some((r) => r.id === nextId);
+        setRuns((prev) => (prev.some((r) => r.id === nextId) ? prev : [{ id: nextId, ...newRun }, ...prev]));
+      } else {
+        ({ resumed } = await startRun({ db, appId, storeId, run: newRun, knownRunIds }));
+      }
+      setStartedRun({ id: nextId, storeId });
+      setActiveRunId(nextId);
       setStartRunModalType(null);
       setActiveDestination('run-detail');
-      showToast(`Started ${template.title} for ${store.name}`);
+      showToast(
+        resumed
+          ? `${template.title} was already started for ${store.name}. Opened that run.`
+          : `Started ${template.title} for ${store.name}`
+      );
     } catch (err) {
       console.error('Failed to start checklist run:', err);
       showToast('Could not start checklist run. Please retry.', { type: 'error' });
@@ -3481,7 +3502,11 @@ export default function App() {
 
               {activeDestination === 'run-detail' && !activeRun && (
                 <div className="bg-white rounded-2xl border border-line p-8 text-center">
-                  <p className="text-ink-muted mb-4">This checklist run could not be found.</p>
+                  <p className="text-ink-muted mb-4">
+                    {startedRun && startedRun.id === activeRunId
+                      ? 'Opening checklist…'
+                      : 'This checklist run could not be found.'}
+                  </p>
                   <button
                     onClick={() => setActiveDestination('store-ops')}
                     className="px-4 py-2 rounded-xl bg-brand text-white text-sm font-medium"
@@ -5278,7 +5303,13 @@ function StartChecklistRunModal({
   unresolvedIssues?: any[];
   onClose: () => void;
   onUnavailable: (reason: 'store-gone' | 'template-gone') => void;
-  onStart: (args: { storeId: string; templateId: string; operationalDate: string; shiftLabel: string }) => void;
+  onStart: (args: {
+    storeId: string;
+    templateId: string;
+    operationalDate: string;
+    shiftLabel: string;
+    knownRunIds: string[];
+  }) => void;
   onResume: (runId: string) => void;
 }) {
   // Opening/closing exist in every store; a custom checklist belongs to one store.
@@ -5321,6 +5352,12 @@ function StartChecklistRunModal({
       r.operational_date === operationalDate
   );
 
+  // A confirmation only covers the runs that were listed when it was given.
+  const matchingRunIds = matchingRuns.map((r) => r.id);
+  useEffect(() => {
+    setConfirmDuplicate(false);
+  }, [[...matchingRunIds].sort().join()]);
+
   const storeHandoffIssues = unresolvedIssues.filter((i) => i.store_id === storeId);
 
   const handleSubmit = (e) => {
@@ -5329,7 +5366,7 @@ function StartChecklistRunModal({
       setConfirmDuplicate(true);
       return;
     }
-    onStart({ storeId, templateId, operationalDate, shiftLabel });
+    onStart({ storeId, templateId, operationalDate, shiftLabel, knownRunIds: matchingRunIds });
   };
 
   if (target !== 'ready') return null;
