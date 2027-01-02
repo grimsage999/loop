@@ -123,10 +123,10 @@ describe('two-account store collaboration', () => {
 
     console.log('STEP run');
     const runRef = await assertSucceeds(
-      addDoc(collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs'), {
+      cloud.startRun({ db: member.db, appId: APP, storeId, run: {
         store_id: storeId, type: 'closing', status: 'active', started_by: memberUid,
         operational_date: '2026-11-16', template_snapshot: { title: 'Closing' }, created_at: Date.now(),
-      })
+      } })
     );
 
     // Member answers an item (responses subcollection).
@@ -286,7 +286,8 @@ describe('two-account store collaboration', () => {
     await joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token });
 
     const runsCol = collection(owner.db, 'artifacts', APP, 'stores', storeId, 'runs');
-    const mk = async (id, operational_date, submit) => {
+    const mk = async (operational_date, submit) => {
+      const id = `${storeId}_${operational_date}_closing`;
       await assertSucceeds(setDoc(doc(runsCol, id), {
         store_id: storeId, type: 'closing', status: 'in_progress', started_by: ownerUid,
         operational_date, responses: {},
@@ -298,10 +299,10 @@ describe('two-account store collaboration', () => {
         }));
       }
     };
-    await mk('old-submitted', '2026-10-01', true);
-    await mk('old-open', '2026-10-02', false);
-    await mk('cutoff-day', '2026-12-06', true);
-    await mk('today', '2026-12-21', true);
+    await mk('2026-10-01', true);
+    await mk('2026-10-02', false);
+    await mk('2026-12-06', true);
+    await mk('2026-12-21', true);
 
     const cutoff = '2026-12-06';
     for (const client of [owner, member]) {
@@ -309,7 +310,7 @@ describe('two-account store collaboration', () => {
         recentRunsQueries({ db: client.db, appId: APP, storeId, cutoff }).map((q) => assertSucceeds(getDocs(q)))
       );
       const ids = new Set(snaps.flatMap((s) => s.docs.map((d) => d.id)));
-      expect([...ids].sort()).toEqual(['cutoff-day', 'old-open', 'today']);
+      expect([...ids].sort()).toEqual(['s-l9_2026-10-02_closing', 's-l9_2026-12-06_closing', 's-l9_2026-12-21_closing']);
     }
 
     const outsider = makeUserClient('outsider-l9');
@@ -328,7 +329,7 @@ describe('two-account store collaboration', () => {
     await signUp(outsider);
     const storeId = 's-l42';
     await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
-    const runRef = doc(owner.db, 'artifacts', APP, 'stores', storeId, 'runs', 'old-run');
+    const runRef = doc(owner.db, 'artifacts', APP, 'stores', storeId, 'runs', 's-l42_2026-10-02_closing');
     await assertSucceeds(setDoc(runRef, {
       store_id: storeId, type: 'closing', status: 'in_progress', started_by: ownerUid,
       operational_date: '2026-10-02', responses: {}, reopen_history: [],
@@ -342,10 +343,10 @@ describe('two-account store collaboration', () => {
     const maps = [{}, {}];
     let openRun = null;
     const synced = () => Object.values(Object.assign({}, ...maps));
-    const onScreen = () => withOpenRun(synced(), openRun, 'old-run').find((r) => r.id === 'old-run');
+    const onScreen = () => withOpenRun(synced(), openRun, 's-l42_2026-10-02_closing').find((r) => r.id === 's-l42_2026-10-02_closing');
     const unsubs = recentRunsQueries({ db: owner.db, appId: APP, storeId, cutoff: '2026-12-06' }).map((q, i) =>
       onSnapshot(q, (s) => { maps[i] = Object.fromEntries(s.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); }));
-    unsubs.push(listenToRun({ db: owner.db, appId: APP, storeId, runId: 'old-run', onRun: (r) => { openRun = r; } }));
+    unsubs.push(listenToRun({ db: owner.db, appId: APP, storeId, runId: 's-l42_2026-10-02_closing', onRun: (r) => { openRun = r; } }));
     try {
       await waitFor(() => synced().length === 1 && openRun !== null);
 
@@ -374,7 +375,7 @@ describe('two-account store collaboration', () => {
     let denied = null;
     let seen = 'unset';
     const stop = listenToRun({
-      db: outsider.db, appId: APP, storeId, runId: 'old-run',
+      db: outsider.db, appId: APP, storeId, runId: 's-l42_2026-10-02_closing',
       onRun: (r) => { seen = r; }, onError: (e) => { denied = e.code; },
     });
     await waitFor(() => denied === 'permission-denied');
@@ -486,11 +487,11 @@ describe('two-account store collaboration', () => {
 
     // "Yesterday": member runs and submits the v1 closing checklist.
     const runsCol = collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs');
-    const yRef = await assertSucceeds(addDoc(runsCol, {
+    const yRef = await assertSucceeds(cloud.startRun({ db: member.db, appId: APP, storeId, run: {
       store_id: storeId, type: 'closing', status: 'in_progress', started_by: memberUid,
       operational_date: '2026-12-10', template_id: v1.id, template_version: v1.version,
       template_snapshot: JSON.parse(JSON.stringify(v1)), responses: {},
-    }));
+    } }));
     const firstItem = v1.sections[0].items[0];
     await assertSucceeds(setDoc(doc(runsCol, yRef.id, 'responses', firstItem.id), { answered: true, value: 'yes' }));
     await assertSucceeds(updateDoc(doc(runsCol, yRef.id), {
@@ -532,11 +533,11 @@ describe('two-account store collaboration', () => {
     expect(v2Doc.data().version).toBe(2);
 
     // Today's run snapshots v2 and sees the new item.
-    const tRef = await assertSucceeds(addDoc(runsCol, {
+    const tRef = await assertSucceeds(cloud.startRun({ db: member.db, appId: APP, storeId, run: {
       store_id: storeId, type: 'closing', status: 'in_progress', started_by: memberUid,
       operational_date: '2026-12-11', template_id: current.id, template_version: current.version,
       template_snapshot: JSON.parse(JSON.stringify(current)), responses: {},
-    }));
+    } }));
     const today = (await getDoc(doc(runsCol, tRef.id))).data();
     const todayIds = today.template_snapshot.sections.flatMap((s) => s.items.map((i) => i.id));
     expect(today.template_version).toBe(2);
@@ -602,15 +603,15 @@ describe('L10b: stale phone answers an item waived in the meantime', () => {
     const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
     await assertSucceeds(joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token }));
 
-    const runPath = ['artifacts', APP, 'stores', storeId, 'runs', 'r1'];
+    const runPath = ['artifacts', APP, 'stores', storeId, 'runs', 's-l10b_2026-12-12_opening'];
     await assertSucceeds(setDoc(doc(member.db, ...runPath), {
-      store_id: storeId, type: 'opening', status: 'in_progress', started_by: memberUid, created_at: Date.now(),
+      store_id: storeId, type: 'opening', operational_date: '2026-12-12', status: 'in_progress', started_by: memberUid, created_at: Date.now(),
     }));
     const respPath = [...runPath, 'responses', 'item1'];
     const save = (client, uid, changes) => {
       const batch = writeBatch(client.db);
       cloud.queueRunResponse(batch, {
-        db: client.db, appId: APP, storeId, runId: 'r1', itemId: 'item1', changes: { ...changes, updated_by: uid },
+        db: client.db, appId: APP, storeId, runId: 's-l10b_2026-12-12_opening', itemId: 'item1', changes: { ...changes, updated_by: uid },
       });
       return batch.commit();
     };
@@ -630,5 +631,67 @@ describe('L10b: stale phone answers an item waived in the meantime', () => {
     await assertSucceeds(pending);
     const after = (await getDoc(doc(owner.db, ...respPath))).data();
     expect(after).toEqual({ ...waiver, answered: true, value: 'yes', updated_by: memberUid });
+  });
+});
+
+describe('L8: two phones start the same checklist', () => {
+  async function twoPhones(storeId) {
+    const owner = makeUserClient(`owner-${storeId}`);
+    const member = makeUserClient(`member-${storeId}`);
+    const ownerUid = await signUp(owner);
+    const memberUid = await signUp(member);
+    await assertSucceeds(createStoreWithOwner({ db: owner.db, appId: APP, uid: ownerUid, storeId, payload: STORE }));
+    const token = await createInvite({ db: owner.db, appId: APP, uid: ownerUid, storeId });
+    await assertSucceeds(joinStoreWithInvite({ db: member.db, appId: APP, uid: memberUid, token }));
+    const start = (client, uid, extra = {}, knownRunIds = []) => cloud.startRun({
+      db: client.db, appId: APP, storeId, knownRunIds,
+      run: {
+        store_id: storeId, type: 'closing', template_id: 'closing', status: 'in_progress',
+        operational_date: '2026-12-12', started_by: uid, started_at: new Date().toISOString(), ...extra,
+      },
+    });
+    const runs = async () => (await getDocs(collection(owner.db, 'artifacts', APP, 'stores', storeId, 'runs'))).docs;
+    return { owner, member, ownerUid, memberUid, start, runs };
+  }
+
+  test('the second start resumes the first run and leaves it unchanged', async () => {
+    const { owner, member, ownerUid, memberUid, start, runs } = await twoPhones('s-l8-seq');
+    const first = await start(member, memberUid);
+    const second = await start(owner, ownerUid);
+    expect(first).toEqual({ id: 's-l8-seq_2026-12-12_closing', resumed: false });
+    expect(second).toEqual({ id: 's-l8-seq_2026-12-12_closing', resumed: true });
+    const all = await runs();
+    expect(all.length).toBe(1);
+    expect(all[0].data().started_by).toBe(memberUid);
+  });
+
+  test('tapping Start at the same moment creates one run', async () => {
+    const { owner, member, ownerUid, memberUid, start, runs } = await twoPhones('s-l8-race');
+    // The losing phone waits about a second for the SDK's transaction retry.
+    for (let day = 10; day < 13; day++) {
+      const date = { operational_date: `2026-12-${day}` };
+      const res = await Promise.all([start(member, memberUid, date), start(owner, ownerUid, date)]);
+      expect(res.map((r) => r.resumed).sort()).toEqual([false, true]);
+      expect(res[0].id).toBe(res[1].id);
+    }
+    expect((await runs()).length).toBe(3);
+  }, 20000);
+
+  test('a confirmed extra shift gets its own run, once', async () => {
+    const { owner, member, ownerUid, memberUid, start, runs } = await twoPhones('s-l8-extra');
+    const { id } = await start(member, memberUid);
+    const res = await Promise.all([start(member, memberUid, {}, [id]), start(owner, ownerUid, {}, [id])]);
+    expect(res.map((r) => r.id)).toEqual([`${id}_2`, `${id}_2`]);
+    expect(res.map((r) => r.resumed).sort()).toEqual([false, true]);
+    expect((await start(owner, ownerUid, {}, [id, `${id}_2`])).id).toBe(`${id}_3`);
+    expect((await runs()).length).toBe(3);
+  }, 20000);
+
+  test('someone without access cannot start a run', async () => {
+    const { start, runs } = await twoPhones('s-l8-out');
+    const outsider = makeUserClient('outsider-l8');
+    const uid = await signUp(outsider);
+    await assertFails(start(outsider, uid));
+    expect((await runs()).length).toBe(0);
   });
 });

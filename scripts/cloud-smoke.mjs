@@ -12,7 +12,7 @@ import {
   getFirestore, doc, getDoc, getDocs, collection, query, where, addDoc, updateDoc, setDoc, terminate,
 } from 'firebase/firestore';
 import { getAuth, createUserWithEmailAndPassword, deleteUser } from 'firebase/auth';
-import { createStoreWithOwner, createInvite, redeemInvite, removeStoreMember, mirrorId } from '../src/lib/cloud.js';
+import { createStoreWithOwner, createInvite, redeemInvite, removeStoreMember, startRun, mirrorId } from '../src/lib/cloud.js';
 
 const envLine = readFileSync(new URL('../.env.production', import.meta.url), 'utf8')
   .split('\n').find((l) => l.startsWith('VITE_FIREBASE_CONFIG='));
@@ -105,14 +105,22 @@ try {
 
   await expectDenied('outsider cannot read the store', () =>
     getDoc(doc(outsider.db, 'artifacts', APP, 'stores', storeId)));
+  const today = new Date().toISOString().slice(0, 10);
+  const closingRun = (uid) => ({
+    store_id: storeId, type: 'closing', status: 'active', started_by: uid,
+    operational_date: today, template_snapshot: { title: 'Closing' }, created_at: Date.now(),
+  });
   await expectDenied('outsider cannot write a run', () =>
-    addDoc(collection(outsider.db, 'artifacts', APP, 'stores', storeId, 'runs'), { store_id: storeId, type: 'closing' }));
+    startRun({ db: outsider.db, appId: APP, storeId, run: closingRun(outsider.uid) }));
 
   const runRef = await expectOk('member starts a closing run', () =>
-    addDoc(collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs'), {
-      store_id: storeId, type: 'closing', status: 'active', started_by: member.uid,
-      operational_date: new Date().toISOString().slice(0, 10), template_snapshot: { title: 'Closing' }, created_at: Date.now(),
-    }));
+    startRun({ db: member.db, appId: APP, storeId, run: closingRun(member.uid) }));
+  await expectOk('owner starting the same closing resumes the member\'s run', async () => {
+    const r = await startRun({ db: owner.db, appId: APP, storeId, run: closingRun(owner.uid) });
+    if (!r.resumed || r.id !== runRef.id) throw new Error('a second run was created');
+  });
+  await expectDenied('a duplicate run under a random ID is denied', () =>
+    addDoc(collection(member.db, 'artifacts', APP, 'stores', storeId, 'runs'), closingRun(member.uid)));
 
   await expectDenied('member cannot authorize a waiver', () =>
     setDoc(doc(member.db, 'artifacts', APP, 'stores', storeId, 'runs', runRef.id, 'responses', 'item2'), {

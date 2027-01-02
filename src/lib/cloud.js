@@ -31,7 +31,9 @@ import {
   arrayUnion,
   updateDoc,
   onSnapshot,
+  runTransaction,
 } from 'firebase/firestore';
+import { nextRunId } from './storeOpsLogic';
 
 // Firestore rejects `undefined`; templates are plain JSON, so a JSON round
 // trip both strips undefined fields and guarantees a deep copy.
@@ -238,6 +240,26 @@ export function recentRunsQueries({ db, appId, storeId, cutoff }) {
     query(runsCol, where('operational_date', '>=', cutoff)),
     query(runsCol, where('status', 'in', ['in_progress', 'active'])),
   ];
+}
+
+// L8: starts a run, or returns the one another phone already started for the
+// same store, date and checklist. Pass `knownRunIds` only when the user
+// confirmed an extra shift. Needs a connection: transactions fail offline.
+export async function startRun({ db, appId, storeId, run, knownRunIds = [] }) {
+  const id = nextRunId(run, knownRunIds);
+  if (!id) throw new Error('No more runs of this checklist can be started for this date.');
+  const ref = doc(db, 'artifacts', appId, 'stores', storeId, 'runs', id);
+  try {
+    return await runTransaction(db, async (tx) => {
+      if ((await tx.get(ref)).exists()) return { id, resumed: true };
+      tx.set(ref, run);
+      return { id, resumed: false };
+    });
+  } catch (err) {
+    // Losing the race can surface as a denied overwrite instead of a retry.
+    if (err?.code === 'permission-denied' && (await getDoc(ref)).exists()) return { id, resumed: true };
+    throw err;
+  }
 }
 
 // L42: follows one run (document + responses) whatever its date or status, so

@@ -12,6 +12,7 @@ import {
   getOperationalDateInTimezone,
   recentRunsCutoff,
   RECENT_RUN_DAYS,
+  nextRunId,
   withOpenRun,
   rowsForStores,
   entriesForStores,
@@ -396,5 +397,34 @@ describe('losing access to a store (L10a)', () => {
   test('drops state keyed by the lost store', () => {
     expect(entriesForStores({ a: [1], b: [2] }, kept)).toEqual({ b: [2] });
     expect(entriesForStores({ a: [1] }, new Set())).toEqual({});
+  });
+});
+
+describe('nextRunId (L8)', () => {
+  const closing = { store_id: 's1', operational_date: '2026-12-12', type: 'closing', template_id: 'closing' };
+  const base = 's1_2026-12-12_closing';
+  test('is the same for everyone starting the same checklist', () => {
+    expect(nextRunId(closing)).toBe(base);
+    expect(nextRunId({ ...closing, template_id: 'tpl-store-closing-v1' })).toBe(base);
+  });
+  test('separates stores, dates, types and custom checklists', () => {
+    const ids = [
+      closing,
+      { ...closing, store_id: 's2' },
+      { ...closing, operational_date: '2026-12-13' },
+      { ...closing, type: 'opening' },
+      { ...closing, type: 'custom', template_id: 'custom-a' },
+      { ...closing, type: 'custom', template_id: 'custom-b' },
+    ].map((r) => nextRunId(r));
+    expect(new Set(ids).size).toBe(6);
+  });
+  test('numbers extra shifts past the runs the user saw, and ignores older random IDs', () => {
+    expect(nextRunId(closing, [base])).toBe(`${base}_2`);
+    expect(nextRunId(closing, [base, `${base}_2`])).toBe(`${base}_3`);
+    expect(nextRunId(closing, ['Xk29random'])).toBe(base);
+  });
+  test('stops after nine runs', () => {
+    const all = [base, ...[2, 3, 4, 5, 6, 7, 8, 9].map((n) => `${base}_${n}`)];
+    expect(nextRunId(closing, all)).toBeNull();
   });
 });

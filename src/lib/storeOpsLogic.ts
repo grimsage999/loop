@@ -445,3 +445,25 @@ export async function freshIssueSyncPatch<T extends Record<string, unknown>>(
   }
   return issueSyncPatch(status, patch);
 }
+
+export const MAX_RUNS_PER_SLOT = 9;
+
+/**
+ * Document ID for a new run (L8): store + date + checklist, so two phones
+ * starting the same checklist land on the same document. `knownRunIds` are the
+ * runs the user saw before confirming an extra shift; each one already taken
+ * moves to the next number (_2 ... _9). Returns null when all are taken.
+ * firestore.rules enforces the same format.
+ */
+export function nextRunId(
+  run: { store_id: string; operational_date: string; type: string; template_id?: string },
+  knownRunIds: string[] = []
+): string | null {
+  const slot = run.type === 'custom' ? run.template_id : run.type;
+  const base = `${run.store_id}_${run.operational_date}_${slot}`;
+  for (let n = 1; n <= MAX_RUNS_PER_SLOT; n++) {
+    const id = n === 1 ? base : `${base}_${n}`;
+    if (!knownRunIds.includes(id)) return id;
+  }
+  return null;
+}
