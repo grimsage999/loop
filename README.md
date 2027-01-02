@@ -20,6 +20,13 @@ cloud sync when Firebase credentials are provided.
   `VITE_FIREBASE_AUTH_TOKEN` (custom token). Users sign in with email/password; there is no anonymous or guest account (the no-account path is the in-memory demo, `/?demo=1`).
 - Personal data paths: `artifacts/{appId}/users/{uid}/lists|tasks|stores|runs|issues`.
 
+### Personal layer flag
+
+Lists, Today, reminders, shared lists and personal templates are hidden by default; the app opens on
+Store Ops. Build with `VITE_PERSONAL_LAYER=true` to show them (`src/lib/features.ts`). While hidden,
+the app doesn't read personal or shared-list data, and nothing stored is changed or deleted.
+The two sections below describe the app with the flag on.
+
 ### Phase 2 — Sharing (implemented)
 
 - Lists can be shared by collaborator ID (the Firebase UID, copyable from the Share modal on any

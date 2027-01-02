@@ -56,6 +56,7 @@ import {
 } from './lib/templates';
 import { TemplateEditor } from './components/TemplateEditor';
 import LoopMark from './components/LoopMark';
+import { isPersonalLayerEnabled } from './lib/features';
 import {
   storeDoc,
   mirrorId,
@@ -147,6 +148,7 @@ let firebaseConfigError: string | null = null;
 
 // Resolve config: Vite env vars first (standalone hosting), then Canvas-injected globals.
 const env = (import.meta as any).env || {};
+const PERSONAL_LAYER = isPersonalLayerEnabled(env);
 const canvasConfig = typeof __firebase_config !== 'undefined' ? __firebase_config : undefined;
 const firebaseConfigRaw = env.VITE_FIREBASE_CONFIG || canvasConfig;
 const appId =
@@ -886,7 +888,7 @@ export default function App() {
   const [opsLoadError, setOpsLoadError] = useState<string | null>(null);
 
   // Navigation & UI State
-  const [activeDestination, setActiveDestination] = useState<string>('today'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
+  const [activeDestination, setActiveDestination] = useState<string>(PERSONAL_LAYER ? 'today' : 'store-ops'); // 'today' | 'lists' | 'list-detail' | 'store-ops' | 'run-detail' | 'templates'
   const [selectedListId, setSelectedListId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [shareModalListId, setShareModalListId] = useState<string | null>(null);
@@ -965,6 +967,7 @@ export default function App() {
   // 2. FIRESTORE REALTIME SUBSCRIPTIONS (Strict User-Scoped Paths)
   // ==========================================================================
   useEffect(() => {
+    if (!PERSONAL_LAYER) return; // hidden: don't read personal data at all (L19)
     if (!authReady || !user || isLocalMode || !db) return;
 
     setLoadingData(true);
@@ -1070,6 +1073,9 @@ export default function App() {
   // ==========================================================================
   useEffect(() => {
     if (!authReady || !user || isLocalMode || !db) return;
+    // With the personal layer hidden, the first screen waits for store data instead,
+    // so an existing owner never sees the "Set up a store" state flash.
+    if (!PERSONAL_LAYER) setLoadingData(true);
     const memberships = listenToMemberships({
       db,
       appId,
@@ -1082,6 +1088,7 @@ export default function App() {
           return same ? prev : next;
         });
         setOpsLoadError(null);
+        if (!PERSONAL_LAYER && next.length === 0) setLoadingData(false);
         if (lostStoreIds.length > 0) {
           const names = lostStoreIds.map((id) => storeNamesRef.current[id] || 'this store');
           setTemplateEditorState((prev) =>
@@ -1093,6 +1100,7 @@ export default function App() {
       onError: (err: unknown) => {
         console.error('Error syncing store memberships:', err);
         setOpsLoadError('Unable to verify your store access. Retrying…');
+        if (!PERSONAL_LAYER) setLoadingData(false);
       },
     });
     membershipsRef.current = memberships;
@@ -1119,6 +1127,7 @@ export default function App() {
         onSnapshot(
           storeDoc(db, appId, store_id),
           (snap) => {
+            if (!PERSONAL_LAYER) setLoadingData(false);
             if (!snap.exists()) return;
             const data: any = { id: snap.id, ...snap.data() };
             storeNamesRef.current[store_id] = data.name;
@@ -1131,6 +1140,7 @@ export default function App() {
           (err) => {
             console.error(`Error syncing store ${store_id}:`, err);
             setOpsLoadError('Unable to sync store data. Check your connection.');
+            if (!PERSONAL_LAYER) setLoadingData(false);
           }
         )
       );
@@ -3085,6 +3095,8 @@ export default function App() {
 
         {/* Primary Destinations */}
         <nav aria-label="Main navigation" className="space-y-1">
+          {PERSONAL_LAYER && (
+          <>
           <button
             onClick={() => {
               setActiveDestination('today');
@@ -3124,6 +3136,8 @@ export default function App() {
             </span>
             <span className="text-xs text-ink-subtle">{lists.length}</span>
           </button>
+          </>
+          )}
 
           <button
             onClick={() => {
@@ -3175,6 +3189,7 @@ export default function App() {
         </nav>
 
         {/* Quick Pinned Lists Section */}
+        {PERSONAL_LAYER ? (
         <div className="mt-8 flex-1 overflow-y-auto">
           <div className="flex items-center justify-between px-3 mb-2">
             <span className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">
@@ -3233,10 +3248,13 @@ export default function App() {
             </div>
           )}
         </div>
+        ) : (
+          <div className="flex-1" />
+        )}
 
         {/* Footer Persistence Indicator & Demo Loader */}
         <div className="pt-4 border-t border-line space-y-2">
-          {lists.length === 0 && (
+          {PERSONAL_LAYER && lists.length === 0 && (
             <button
               onClick={handleLoadDemoData}
               className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-medium bg-white border border-line text-ink-2 hover:border-line-hover transition-colors"
@@ -3388,6 +3406,7 @@ export default function App() {
 
               {activeDestination === 'templates' && (
                 <TemplatesPlaceholderView
+                  showPersonal={PERSONAL_LAYER}
                   storeTemplates={activeStoreTemplates}
                   activeStore={activeStore}
                   stores={stores}
@@ -3502,6 +3521,8 @@ export default function App() {
         aria-label="Mobile navigation"
         className="md:hidden fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-xs border-t border-line px-1 py-1.5 flex items-center justify-around z-30"
       >
+        {PERSONAL_LAYER && (
+        <>
         <button
           onClick={() => {
             setActiveDestination('today');
@@ -3537,6 +3558,8 @@ export default function App() {
         >
           <Plus className="w-5 h-5" />
         </button>
+        </>
+        )}
 
         <button
           onClick={() => {
@@ -3704,7 +3727,8 @@ export default function App() {
 // ============================================================================
 // VIEW 4: TEMPLATES DESTINATION (Store Operations + Personal Roadmap)
 // ============================================================================
-function TemplatesPlaceholderView({
+export function TemplatesPlaceholderView({
+  showPersonal,
   storeTemplates = [],
   activeStore,
   stores = [],
@@ -3720,6 +3744,7 @@ function TemplatesPlaceholderView({
   hasLists,
   onUseTemplate,
 }: {
+  showPersonal: boolean;
   storeTemplates?: StoreTemplate[];
   activeStore?: any;
   stores?: any[];
@@ -3743,7 +3768,9 @@ function TemplatesPlaceholderView({
       <header>
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-ink">Templates</h1>
         <p className="text-sm text-ink-muted mt-1">
-          Store checklists for each location, plus personal routines.
+          {showPersonal
+            ? 'Store checklists for each location, plus personal routines.'
+            : 'Store checklists for each location.'}
         </p>
       </header>
 
@@ -3873,6 +3900,8 @@ function TemplatesPlaceholderView({
       </section>
 
       {/* Personal Life Templates (Phase 3: active) */}
+      {showPersonal && (
+      <>
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
@@ -3928,6 +3957,8 @@ function TemplatesPlaceholderView({
           </button>
         </div>
       </div>
+      </>
+      )}
 
       {/* Operational Template Preview Modal */}
       {previewTpl && (
@@ -4256,8 +4287,8 @@ function StoreOpsHomeView({
           <div className="max-w-md mx-auto space-y-1.5">
             <h2 className="text-base font-semibold text-ink">Set up a store location</h2>
             <p className="text-sm text-ink-muted">
-              Store operations are separate from your personal lists. Load the isolated demo store
-              workspace or create a store to start an opening or closing run.
+              Load the isolated demo store workspace or create a store to start an opening or
+              closing run.
             </p>
           </div>
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
